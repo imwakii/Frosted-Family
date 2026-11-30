@@ -31,7 +31,7 @@ export interface Player {
   days?: number[] | null
 }
 
-export interface ClanInfo { league: string | null; inCwl: boolean }
+export interface ClanInfo { league: string | null; inCwl: boolean; warSize?: number }
 
 export interface Roster {
   generatedAt: string

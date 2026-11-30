@@ -1,5 +1,7 @@
 """The day planner: leaders save a shared draft, only the publisher publishes, and only the publish reaches /roster."""
-from server import days
+import json
+
+from server import days, plan
 from test_leaders import client, env, roster_rows, signed_in  # noqa: F401 (env is a fixture)
 
 SEASON = "2026-11"
@@ -27,7 +29,7 @@ def test_coleader_saves_a_draft_that_members_do_not_see(env):
     assert all(p["days"] is None for p in client().get("/roster").json()["players"])
 
 
-def test_publish_needs_fifteen_from_the_clan_every_day(env):
+def test_publish_needs_the_war_size_from_the_clan_every_day(env):
     rows = roster_rows(env)
     fire, cake = core(rows, "Fire"), core(rows, "Cake")
     c, csrf = signed_in()
@@ -36,7 +38,33 @@ def test_publish_needs_fifteen_from_the_clan_every_day(env):
     assert r.status_code == 422 and r.json()["detail"]["problems"] == ["Fire day 3 has 14, needs exactly 15"]
     r = c.post("/plan/days/publish", json=body({"Fire": every_day(fire[:14] + cake[:1])}), headers=csrf)
     assert r.status_code == 422 and "not in Fire" in r.json()["detail"]["problems"][0]
-    assert c.put("/plan/days", json=body({"Flakes": every_day(fire)}), headers=csrf).status_code == 422
+
+
+
+def settings(tmp_path, monkeypatch, clans):
+    """This month's CWL settings, as web/cycle.json gives them."""
+    path = tmp_path / "cycle.json"
+    path.write_text(json.dumps({"clans": clans}), encoding="utf-8")
+    monkeypatch.setenv("FROSTED_CYCLE", str(path))
+
+
+def test_war_size_and_the_clans_playing_come_from_the_months_settings(env, tmp_path, monkeypatch):
+    settings(tmp_path, monkeypatch, {"Fire": {"inCwl": True, "warSize": 15}, "Cake": {"inCwl": True, "warSize": 30},
+                                     "Flakes": {"inCwl": False}})
+    assert plan.cwl_clans() == ("Fire", "Cake") and plan.starters("Cake") == 30 and plan.starters("Fire") == 15
+    rows = roster_rows(env)
+    c, csrf = signed_in()
+    r = c.post("/plan/days/publish", json=body({"Cake": every_day(core(rows, "Cake")[:15])}), headers=csrf)
+    assert r.status_code == 422 and "Cake day 1 has 15, needs exactly 30" in r.json()["detail"]["problems"]
+    # A clan sitting out the month takes no days.
+    assert c.put("/plan/days", json=body({"Flakes": every_day(core(rows, "Fire"))}), headers=csrf).status_code == 422
+    settings(tmp_path, monkeypatch, {"Fire": {"inCwl": True}, "Cake": {"inCwl": True}, "Flakes": {"inCwl": True}})
+    assert plan.cwl_clans() == ("Fire", "Cake", "Flakes") and plan.starters("Cake") == 15  # no size given: 15
+
+
+def test_missing_settings_fall_back_to_fire_and_cake_at_fifteen(tmp_path, monkeypatch):
+    monkeypatch.setenv("FROSTED_CYCLE", str(tmp_path / "missing.json"))
+    assert plan.cwl_clans() == ("Fire", "Cake") and plan.starters("Cake") == 15
 
 
 def test_published_days_reach_the_roster(env, monkeypatch):

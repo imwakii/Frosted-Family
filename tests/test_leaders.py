@@ -210,7 +210,8 @@ def test_rule_checks(env):
         ["Fire has 14 in core, needs exactly 15"]
     # Enough Flakes moved in to take Cake one past the cap, whatever the roster holds.
     cake_n = sum(r["clan"] == "Cake" for r in rows if r["tag"])
-    flakes = [r["tag"] for r in rows if r["tag"] and r["clan"] == "Flakes"][:plan.CAP + 1 - cake_n]
+    # Flakes members who do not start, so Flakes' own core is untouched when it plays CWL too.
+    flakes = [r["tag"] for r in rows if r["tag"] and r["clan"] == "Flakes" and r["cwl_slot"] != "CORE"][:plan.CAP + 1 - cake_n]
     assert problems(c, csrf, [{"tag": t, "clan": "Cake", "slot": "OUT"} for t in flakes]) == \
         ["Cake has 51 members, above the 50 cap"]
     valve = [{"tag": fire_sub, "clan": "Cake", "slot": "SUB"}, {"tag": cake_out, "clan": "Flakes", "slot": "OUT"}]

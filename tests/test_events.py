@@ -168,7 +168,11 @@ def test_supercell_events_show_and_our_cwl_replaces_its_window(tmp_path):
     assert cal["news_checked"] == "2026-11-04T08:00:00Z"
 
 
-def test_a_month_with_no_post_expects_the_patterns_and_the_familys_plan(tmp_path):
+def test_a_month_with_no_post_expects_the_patterns_and_the_familys_plan(tmp_path, monkeypatch):
+    # Fire and Cake in CWL, Flakes sitting out.
+    (tmp_path / "cycle.json").write_text(json.dumps({"clans": {"Fire": {"inCwl": True}, "Cake": {"inCwl": True},
+                                                               "Flakes": {"inCwl": False}}}), encoding="utf-8")
+    monkeypatch.setenv("FROSTED_CYCLE", str(tmp_path / "cycle.json"))
     cal = events.month_events(november(tmp_path), date(2026, 12, 1), date(2026, 11, 4))
     assert by_id(cal, "post-titans-6")[0]["title"] == "Fully Forged Challenge"  # November's last runs into December, and does not announce it
     games = by_id(cal, "pattern-games")[0]

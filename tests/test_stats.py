@@ -7,6 +7,9 @@ from server import auth, db, stats
 from test_leaders import client, env, sign_in  # noqa: F401  (fixtures)
 from test_server import FIRE, Recorder, poll
 
+# Every cycle folder of exports, oldest first: the Trends history has one point per cycle.
+CYCLES = sorted(p.name for p in (Path(__file__).parents[1] / "data" / "raw").iterdir() if p.is_dir())
+
 
 @pytest.fixture
 def polled(env):
@@ -47,7 +50,7 @@ def test_clan_series(polled):
 
 def test_cycle_scores(polled):
     fire = client().get("/stats/clans").json()["clans"]["Fire"]["score_by_cycle"]
-    assert [c["cycle"] for c in fire] == ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11"]
+    assert [c["cycle"] for c in fire] == CYCLES
     # score_history.csv has no slot column: the CORE average exists for the current cycle only.
     assert all(c["core_avg_score"] is None for c in fire[:-1])
     assert fire[-1]["core_avg_score"] is not None and fire[-1]["core_n"] == 15
@@ -103,7 +106,7 @@ def exports(polled, monkeypatch):
 def test_trend_monthly_matches_the_cycle_scores(exports):
     fire = client().get("/stats/clans").json()["clans"]["Fire"]
     monthly, by_cycle = fire["trend"]["monthly"], {c["cycle"]: c["avg_score"] for c in fire["score_by_cycle"]}
-    assert [m["cycle"] for m in monthly] == ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11"]
+    assert [m["cycle"] for m in monthly] == CYCLES
     assert monthly == sorted(monthly, key=lambda m: m["date"])
     # Same exports, same formula: only the exports' rounded percentages separate the two.
     assert all(abs(m["score"] - by_cycle[m["cycle"]]) < 0.5 for m in monthly)
@@ -115,7 +118,7 @@ def test_trend_daily_carries_the_latest_export_forward(exports):
     fire = body["clans"]["Fire"]["trend"]
     assert [d["date"] for d in fire["daily"]] == [body["since"]]
     day = fire["daily"][0]
-    assert day["cycle"] == "2026-11" and day["n"] >= 1 and day["score"] > 0
+    assert day["cycle"] == CYCLES[-1] and day["n"] >= 1 and day["score"] > 0
 
 
 def test_trend_adds_an_export_row_to_recorded_wars():

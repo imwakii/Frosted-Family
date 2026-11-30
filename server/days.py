@@ -1,11 +1,11 @@
-"""The day planner: who plays each of the seven CWL days, for Fire and Cake.
+"""The day planner: who plays each of the seven CWL days, for each clan in this month's CWL (web/cycle.json).
 
 One shared draft per CWL season (YYYY-MM, the API's season), which any leader with a Discord session may save, last
 write wins. Only the publisher publishes, and only a published plan reaches members: /roster gives each player of a
-planned clan their days. A publish needs exactly 15 players on every day of each clan it covers, all of them in that
+planned clan their days. A publish needs exactly the war size (15 or 30, from web/cycle.json) on every day of each clan it covers, all of them in that
 clan's live allocation. The leaders' view lays each day's war over the plan once the collector has it: the lineup in
 game, the opponent's town halls, each attacker's stars, and who missed their attack. For days not yet drawn it gives
-the expected enemy: rank by rank, the mean town hall of the top 15 of each group clan not yet faced. The page's Suggest
+the expected enemy: rank by rank, the mean town hall of the top of each group clan, as many as the war size, not yet faced. The page's Suggest
 (web/src/dayplan.ts) uses both to match the enemy with reliable players, and the stars to choose between equal fits.
 
 Plans are kept by month. The game's season can be longer (2026-11-02), so wars are matched on the month alone. A day whose
@@ -60,8 +60,8 @@ class DayPlan(BaseModel):
     @classmethod
     def shape(cls, v):
         for clan, days in v.items():
-            if clan not in plan.CWL_CLANS:
-                raise ValueError(f"clan is one of {', '.join(plan.CWL_CLANS)}")
+            if clan not in plan.cwl_clans():
+                raise ValueError(f"clan is one of {', '.join(plan.cwl_clans())}")
             for d, tags in days.items():
                 if d not in {str(i) for i in DAYS} or len(tags) > plan.CAP:
                     raise ValueError("days are 1 to 7, each at most 50 players")
@@ -86,7 +86,7 @@ def write(conn, body: DayPlan, state: str, leader: Leader) -> None:
 
 
 def check(body: DayPlan, rows: list[dict], begun: dict | None = None) -> list[str]:
-    """Exactly 15 on every day still to come of each planned clan, each of them in that clan and not sitting out."""
+    """Exactly the war size on every day still to come of each planned clan, each of them in that clan and not sitting out."""
     clan_of = {r["tag"]: r.get("clan") for r in rows if r.get("tag")}
     sitting = {r["tag"]: r.get("name") or r["tag"] for r in rows if r.get("tag") and r.get("cwl_slot") == "Sitting Out"}
     problems = []
@@ -95,8 +95,8 @@ def check(body: DayPlan, rows: list[dict], begun: dict | None = None) -> list[st
             if str(d) in (begun or {}).get(clan, {}):
                 continue
             tags = days.get(str(d), [])
-            if len(tags) != plan.STARTERS:
-                problems.append(f"{clan} day {d} has {len(tags)}, needs exactly {plan.STARTERS}")
+            if len(tags) != plan.starters(clan):
+                problems.append(f"{clan} day {d} has {len(tags)}, needs exactly {plan.starters(clan)}")
             elsewhere = [t for t in tags if clan_of.get(t) != clan]
             if elsewhere:
                 problems.append(f"{clan} day {d}: not in {clan}: {', '.join(elsewhere)}")
@@ -108,10 +108,10 @@ def check(body: DayPlan, rows: list[dict], begun: dict | None = None) -> list[st
 
 def wars(conn, season: str) -> dict:
     """{clan: {day: {...}}} for each CWL war of the season the collector has seen."""
-    out: dict = {c: {} for c in plan.CWL_CLANS}
+    out: dict = {c: {} for c in plan.cwl_clans()}
     if conn is None:
         return out
-    for clan in plan.CWL_CLANS:
+    for clan in plan.cwl_clans():
         tag = CLAN_TAGS[clan]
         for w in conn.execute("""SELECT * FROM wars WHERE kind='cwl' AND substr(season,1,7)=substr(?,1,7) AND ? IN (clan_tag, opponent_tag)
                                  ORDER BY round""", (season, tag)):
@@ -138,21 +138,23 @@ def begun(conn, season: str) -> dict:
 
 
 def upcoming(conn, season: str, clan: str, faced: set[str]) -> list[float]:
-    """The expected enemy on a day not yet drawn. The top 15 of a signed-up roster stands in for the lineup we will see."""
+    """The expected enemy on a day not yet drawn. The top of a signed-up roster, as many as the war's size, stands in for
+    the lineup we will see."""
+    size = plan.starters(clan)
     tag = CLAN_TAGS[clan]
     try:
         rows = conn.execute("SELECT clan_tag, town_halls FROM cwl_group_clans WHERE substr(season,1,7)=substr(?,1,7) AND our_clan_tag=?",
                             (season, tag)).fetchall()
     except sqlite3.OperationalError:  # the collector has not yet created the table
         return []
-    tops = [json.loads(r["town_halls"])[:plan.STARTERS] for r in rows if r["clan_tag"] != tag and r["clan_tag"] not in faced]
-    tops = [t for t in tops if len(t) == plan.STARTERS]
-    return [round(sum(t[i] for t in tops) / len(tops), 2) for i in range(plan.STARTERS)] if tops else []
+    tops = [json.loads(r["town_halls"])[:size] for r in rows if r["clan_tag"] != tag and r["clan_tag"] not in faced]
+    tops = [t for t in tops if len(t) == size]
+    return [round(sum(t[i] for t in tops) / len(tops), 2) for i in range(size)] if tops else []
 
 
 def expected_enemy(conn, season: str) -> dict:
     out = {}
-    for clan in plan.CWL_CLANS:
+    for clan in plan.cwl_clans():
         if conn is None:
             out[clan] = []
             continue

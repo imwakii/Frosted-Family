@@ -14,7 +14,7 @@ import Usage from './Usage'
 // Allocation rules: docs/specs/02-allocation-rules.md.
 const MAKI = '#CGJ8YR8J'
 const CAP = 50
-const STARTERS = 15
+const STARTERS = 15  // when the month's settings give no war size
 
 export type Place = { clan: ClanName; slot: Slot }
 export type Moves = Record<string, Place>
@@ -86,16 +86,17 @@ export function lineupBoard(roster: Roster, moves: Moves) {
   const where = (p: Player) => moves[p.tag] ?? { clan: p.clan, slot: p.slot }
   const cols = CLANS.map((clan) => {
     const inCwl = !!roster.clans[clan]?.inCwl
+    const size = roster.clans[clan]?.warSize ?? STARTERS
     const here = P.filter((p) => where(p).clan === clan)
     const core = here.filter((p) => where(p).slot === 'CORE')
     const avg = coreAvg(core.map((p) => p.score))
     const was = coreAvg(P.filter((p) => p.clan === clan && p.slot === 'CORE').map((p) => p.score))
-    if (inCwl) checks.push({ key: clan + 'core', label: `${clan} ${core.length}/${STARTERS}`, tip: 'Starters', tone: core.length === STARTERS ? 'ok' : 'warn' })
+    if (inCwl) checks.push({ key: clan + 'core', label: `${clan} ${core.length}/${size}`, tip: 'Starters', tone: core.length === size ? 'ok' : 'warn' })
     checks.push({ key: clan + 'cap', label: `${clan} ${here.length}/${CAP}`, tip: 'Members', tone: here.length <= CAP ? 'ok' : 'bad' })
     const groups = inCwl
       ? GROUPS.map((g) => ({ label: g.label, dim: g.dim, rows: here.filter((p) => where(p).slot === g.slot) })).filter((g) => g.label !== 'New' || g.rows.length)
       : [{ label: 'Members', dim: false, rows: here }]
-    return { clan, inCwl, count: here.length, core: core.length, avg, delta: avg !== null && was !== null ? avg - was : 0, groups }
+    return { clan, inCwl, size, count: here.length, core: core.length, avg, delta: avg !== null && was !== null ? avg - was : 0, groups }
   })
   const valve = P.filter((p) => p.clan === 'Fire' && where(p).clan === 'Cake').length
   checks.push({ key: 'valve', label: valve ? `${valve} Fire → Cake` : 'Fire → Cake', tip: 'Fire members do not move to Cake', tone: valve ? 'bad' : 'ok' })

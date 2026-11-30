@@ -56,7 +56,7 @@ export function clanFacts(roster: Roster, clan: ClanName, meta?: ClanMeta) {
   return {
     inCwl: !!info?.inCwl,
     league,
-    format: info?.inCwl ? `${league ? `${league} · ` : ''}15v15` : league ? `${league} · no CWL` : 'Not in CWL this month',
+    format: info?.inCwl ? `${league ? `${league} · ` : ''}${info.warSize ?? 15}v${info.warSize ?? 15}` : league ? `${league} · no CWL` : 'Not in CWL this month',
     avg: avg === null ? '—' : avg.toFixed(1),
     name: meta?.name ?? `Frosted ${clan}`,
     badge: meta?.badge ?? null,

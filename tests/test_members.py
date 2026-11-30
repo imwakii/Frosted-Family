@@ -113,8 +113,12 @@ def test_the_publish_checks_leave_departed_players_out(family):
 def test_new_members_are_scored_from_what_the_family_has(family, monkeypatch):
     """Someone in the current export but not the roster (ariyenhowladar left before the cycle was cut) is scored
     from their export row at once; a brand-new player with no war here has no score yet."""
+    import shutil
     from pathlib import Path
-    monkeypatch.setenv("FROSTED_RAW", str(Path(__file__).parents[1] / "data" / "raw"))
+    # The November exports, which this case was written around: ariyenhowladar is in them but not in the roster.
+    raw = family / "raw"
+    shutil.copytree(Path(__file__).parents[1] / "data" / "raw" / "2026-11", raw / "2026-11")
+    monkeypatch.setenv("FROSTED_RAW", str(raw))
     conn = db.connect(family / "frosted.db")
     with conn:
         db.upsert_members(conn, CAKE, [member(CAKE_STAYS, "cake regular", 17), member("#PYYRQVPJQ", "ariyenhowladar", 18)],

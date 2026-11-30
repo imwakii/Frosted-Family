@@ -102,7 +102,12 @@ function mergeRoster(api: { players: ApiPlayer[] }, base: Roster | null): Roster
  * in that league when its players have days in that month's plan. */
 export function pastRoster(api: { players: ApiPlayer[] }, season: string): Roster {
   const r = mergeRoster(api, null)
-  const inCwl = (c: ClanName) => ({ league: null, inCwl: r.players.some((p) => p.clan === c && p.days != null) })
+  // The war's size is the most that month's plan played on one day.
+  const inCwl = (c: ClanName) => {
+    const days = r.players.filter((p) => p.clan === c && p.days != null).flatMap((p) => p.days ?? [])
+    const most = Math.max(0, ...[1, 2, 3, 4, 5, 6, 7].map((d) => days.filter((x) => x === d).length))
+    return { league: null, inCwl: days.length > 0, warSize: most > 15 ? 30 : 15 }
+  }
   return { ...r, cwlStart: `${season}-01T00:00:00Z`, clans: { Fire: inCwl('Fire'), Cake: inCwl('Cake'), Flakes: inCwl('Flakes') } }
 }
 
@@ -267,9 +272,9 @@ export const publishPlan = (moves: PlanMove[], overrideValve: boolean, csrf: str
   send<{ ok: boolean }>('/api/plan/publish', 'POST', csrf, { moves, ...(overrideValve ? { override_valve: true } : {}) })
 
 // The day planner under /plan/days: one shared draft per CWL season, and the publish members see.
-type DayClans = Partial<Record<'Fire' | 'Cake', ClanDays>>
+type DayClans = Partial<Record<ClanName, ClanDays>>
 type DaySaved = { clans: DayClans; updated_at: string; updated_by: string | null }
-export type DayPlans = { season: string; draft: DaySaved | null; published: DaySaved | null; wars: Record<'Fire' | 'Cake', Wars>; upcoming?: Record<'Fire' | 'Cake', number[]> }
+export type DayPlans = { season: string; draft: DaySaved | null; published: DaySaved | null; wars: Partial<Record<ClanName, Wars>>; upcoming?: Partial<Record<ClanName, number[]>> }
 export const getDays = () => getJson<DayPlans>('/api/plan/days', { credentials: 'same-origin' })
 export const publishDays = (season: string, clans: DayClans, csrf: string | null) => send<DayPlans>('/api/plan/days/publish', 'POST', csrf, { season, clans })
 

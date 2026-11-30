@@ -1,8 +1,20 @@
 {
-  "cwlStart": "2026-11-02T18:00:00Z",
+  "cwlStart": "2026-12-02T18:00:00Z",
   "clans": {
-    "Fire": { "league": "Champion League III", "inCwl": true },
-    "Cake": { "league": "Master League II", "inCwl": true },
-    "Flakes": { "league": "Master League III", "inCwl": false }
+    "Fire": {
+      "league": "Champion League III",
+      "inCwl": true,
+      "warSize": 15
+    },
+    "Cake": {
+      "league": "Master League II",
+      "inCwl": true,
+      "warSize": 30
+    },
+    "Flakes": {
+      "league": "Master League III",
+      "inCwl": true,
+      "warSize": 15
+    }
   }
 }

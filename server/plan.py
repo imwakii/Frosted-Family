@@ -6,7 +6,7 @@ once Ka Wai runs server/pull_allocation.py and commits, or builds a new cycle, t
 publish never touches the CSV or GitHub.
 
 The rule checks re-run here before anything is stored, whatever the page already checked:
-  - each CWL clan (Fire, Cake) has exactly 15 CORE
+  - each clan in this month's CWL has exactly its war size in CORE (web/cycle.json: 15 or 30)
   - no clan above 50 members
   - the one-way valve: nobody moves Fire to Cake unless the publish sets override_valve
   - Maki is Cake CORE
@@ -33,9 +33,30 @@ from pydantic import BaseModel, Field
 from server import appdb, db
 from server.auth import Leader, require_discord_write, require_leader, require_leader_write, require_publisher
 
-CWL_CLANS = ("Fire", "Cake")
 CLANS = ("Fire", "Cake", "Flakes")
-STARTERS = 15
+STARTERS = 15  # a CWL war's size when the month's settings do not give one
+
+
+def cycle_settings() -> dict:
+    """This month's CWL settings per clan from web/cycle.json, which the site reads too: league, whether the clan plays
+    and its war size (15 or 30). FROSTED_CYCLE overrides the path for tests."""
+    path = Path(os.environ.get("FROSTED_CYCLE") or Path(__file__).resolve().parent.parent / "web" / "cycle.json")
+    try:
+        return json.loads(path.read_text(encoding="utf-8")).get("clans", {})
+    except (OSError, ValueError):
+        return {"Fire": {"inCwl": True}, "Cake": {"inCwl": True}}
+
+
+def cwl_clans() -> tuple[str, ...]:
+    """The clans in this month's CWL. Read on every call, like the war size, so the hourly data pull's copy of
+    web/cycle.json takes effect without a restart."""
+    settings = cycle_settings()
+    return tuple(c for c in CLANS if settings.get(c, {}).get("inCwl"))
+
+
+def starters(clan: str) -> int:
+    """How many play each day of the clan's CWL war."""
+    return int(cycle_settings().get(clan, {}).get("warSize") or STARTERS)
 CAP = 50
 MAKI = "#CGJ8YR8J"
 SLOT_IN = {"CORE": "CORE", "SUB": "SUB", "OUT": "Sitting Out", "Sitting Out": "Sitting Out"}
@@ -126,10 +147,10 @@ def check_rules(before: dict, after: dict, override_valve: bool) -> list[str]:
         members = [t for t, a in after.items() if a["clan"] == clan]
         if len(members) > CAP:
             problems.append(f"{clan} has {len(members)} members, above the {CAP} cap")
-        if clan in CWL_CLANS:
+        if clan in cwl_clans():
             core = sum(after[t]["cwl_slot"] == "CORE" for t in members)
-            if core != STARTERS:
-                problems.append(f"{clan} has {core} in core, needs exactly {STARTERS}")
+            if core != starters(clan):
+                problems.append(f"{clan} has {core} in core, needs exactly {starters(clan)}")
     valve = sorted(t for t in after if before[t]["clan"] == "Fire" and after[t]["clan"] == "Cake")
     if valve and not override_valve:
         problems.append(f"Fire to Cake is blocked for {len(valve)} {'player' if len(valve) == 1 else 'players'}")

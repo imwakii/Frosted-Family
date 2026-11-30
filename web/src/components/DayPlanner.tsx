@@ -15,9 +15,9 @@ import { Arrow, ClanSwitch, KEY_ROW, StatusDot, Th, GoblinNote } from './ui'
 // Days whose war is on or over show the game's lineup, and where it differed from the plan, and cannot be changed.
 // Someone in New who is given a day moves to Sub, and back if a tap takes the day away again.
 
-type CwlClan = 'Fire' | 'Cake'
-const CWL: CwlClan[] = ['Fire', 'Cake']
-type Plans = Record<CwlClan, ClanDays>
+// The clans in this month's CWL come from the roster (web/cycle.json). Plans holds every clan, empty when it sits out.
+type CwlClan = ClanName
+type Plans = Record<ClanName, ClanDays>
 const ORDER: Record<Slot, number> = { CORE: 0, SUB: 1, NEW: 2, OUT: 3 }
 
 const sorted = (p: ClanDays): ClanDays => Object.fromEntries(DAYS.map((d) => [d, [...(p[d] ?? [])].sort()]))
@@ -101,7 +101,11 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
   // The plan the edits on the board were built from. It holds still while there are edits, so they never pass as built on a newer one.
   const basis = useRef<{ season: string; published: string | null } | null>(null)
   const warned = useRef<string | null>(null)  // the publish a note has already mentioned
-  const clan: CwlClan = view === 'Flakes' ? 'Fire' : view
+  const CWL = useMemo(() => CLANS.filter((c) => roster.clans[c]?.inCwl), [roster])
+  const size = (c: ClanName) => roster.clans[c]?.warSize ?? TEAM
+  // The server takes days only for clans in this month's CWL.
+  const playing = (ps: Plans) => Object.fromEntries(CWL.map((c) => [c, ps[c] ?? {}])) as Partial<Plans>
+  const clan: CwlClan = CWL.includes(view) ? view : CWL[0] ?? 'Fire'
   const setClan = setView
   const [plans, setPlans] = useState<Plans | null>(null)
   const [busy, setBusy] = useState(false)
@@ -119,14 +123,14 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
   const viewing = proposals.open.find((p) => p.id === viewId) ?? null
 
   const pools = useMemo(() => Object.fromEntries(CWL.map((c) => [c,
-    roster.players.filter((p) => p.clan === c && p.slot !== 'OUT')])) as Record<CwlClan, Player[]>, [roster])
+    roster.players.filter((p) => p.clan === c && p.slot !== 'OUT')])) as Record<CwlClan, Player[]>, [roster, CWL])
   const wars = (c: CwlClan): Wars => server?.wars?.[c] ?? {}
   // Someone in New the plan gives days to, as a move to Sub.
   const promoted = (ps: Plans, s: DayPlans | null): Moves => {
-    const planned = new Set(CWL.flatMap((c) => DAYS.filter((d) => !locked(s?.wars?.[c]?.[d])).flatMap((d) => ps[c][d] ?? [])))
+    const planned = new Set(CWL.flatMap((c) => DAYS.filter((d) => !locked(s?.wars?.[c]?.[d])).flatMap((d) => ps[c]?.[d] ?? [])))
     return Object.fromEntries(base.players.filter((x) => x.slot === 'NEW' && planned.has(x.tag)).map((x) => [x.tag, { clan: x.clan, slot: 'SUB' as Slot }]))
   }
-  const fresh = (c: CwlClan, s: DayPlans | null) => sorted(suggest(pools[c], s?.wars?.[c] ?? {}, s?.upcoming?.[c] ?? []))
+  const fresh = (c: CwlClan, s: DayPlans | null) => sorted(suggest(pools[c] ?? [], s?.wars?.[c] ?? {}, s?.upcoming?.[c] ?? [], size(c)))
   // Someone since marked as sitting out comes off the days still to come, so the clan shows short rather than hiding them.
   const free = (c: CwlClan, days: ClanDays, s: DayPlans | null): ClanDays => {
     const outs = new Set(base.players.filter((p) => p.slot === 'OUT').map((p) => p.tag))
@@ -134,11 +138,11 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
   }
   const start = (s: DayPlans | null, mine?: DayBody['clans']): Plans => {
     const from = mine ?? s?.published?.clans
-    return { Fire: from?.Fire ? sorted(free('Fire', from.Fire, s)) : fresh('Fire', s), Cake: from?.Cake ? sorted(free('Cake', from.Cake, s)) : fresh('Cake', s) }
+    return Object.fromEntries(CLANS.map((c) => [c, from?.[c] ? sorted(free(c, from[c]!, s)) : CWL.includes(c) ? fresh(c, s) : {}])) as Plans
   }
   // A plan as the board shows it; a clan it leaves out keeps what is on the board.
   const whole = (clans: DayBody['clans'], rest: Plans): Plans => ({
-    Fire: clans.Fire ? sorted(clans.Fire) : rest.Fire, Cake: clans.Cake ? sorted(clans.Cake) : rest.Cake,
+    ...(Object.fromEntries(CLANS.map((c) => [c, clans[c] ? sorted(clans[c]!) : rest[c]])) as Plans),
   })
 
   useEffect(() => {
@@ -161,7 +165,7 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
         const mine = p?.open.find((x) => x.mine)
         const from = start(s, mine?.body.clans)
         const kept = readDays(s.season, s.published?.updated_at ?? null, mine?.updated_at ?? null)
-        const ps = kept ? { Fire: free('Fire', kept.Fire, s), Cake: free('Cake', kept.Cake, s) } : from
+        const ps = kept ? Object.fromEntries(CLANS.map((c) => [c, free(c, kept[c] ?? {}, s)])) as Plans : from
         setOrigin(from)
         setPlans(ps)
         setMoves((m) => ({ ...promoted(ps, s), ...m }))  // a plan that already gives days to someone in New
@@ -198,7 +202,7 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
   if (server && !edited.current) basis.current = { season: server.season, published: server.published?.updated_at ?? null }
   if (!viewing) keepDays(edited.current && basis.current ? { ...basis.current, plans, mine: proposals.mine?.updated_at ?? null } : null, !!server)
   const published = live && same(plans, live)
-  const bad = CWL.flatMap((c) => DAYS.filter((d) => !locked(wars(c)[d]) && (plans[c][d]?.length ?? 0) !== TEAM).map((d) => `${c} day ${d}`))
+  const bad = CWL.flatMap((c) => DAYS.filter((d) => !locked(wars(c)[d]) && (plans[c]?.[d]?.length ?? 0) !== size(c)).map((d) => `${c} day ${d}`))
   const nameOf = (tag: string) => roster.players.find((p) => p.tag === tag)?.name ?? tag
   // What a plan changes against what is published, a day at a time. Days already fought are the game's.
   const diff = (ps: Plans) => !live ? [] : CWL.flatMap((c) => DAYS.filter((d) => !locked(wars(c)[d])).map((d) => {
@@ -273,14 +277,14 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
   const valveHit = checks.some((k) => k.key === 'valve' && k.tone === 'bad')
   const lineupBad = checks.filter((k) => (k.tone === 'bad' || k.tone === 'warn') && !(k.key === 'valve' && canPublish))
   const notIn = base.players.filter((p) => { const at = placeOf(p.tag); return at.clan === view && at.slot === 'OUT' })
-  const inFlakes = base.players.filter((p) => placeOf(p.tag).clan === 'Flakes')
+  const inFlakes = base.players.filter((p) => placeOf(p.tag).clan === view)  // the members of a clan sitting out CWL
   // Publish stays tappable while blocked, so a phone can be told why: the reason comes up as a toast.
   const short = CWL.flatMap((c) => {
     const ds = DAYS.filter((d) => bad.includes(`${c} day ${d}`))
-    return ds.length ? [`${c} ${ds.length === 1 ? 'day' : 'days'} ${ds.join(', ')}`] : []
+    return ds.length ? [`${c} ${ds.length === 1 ? `day ${ds[0]} needs` : `days ${ds.join(', ')} need`} ${size(c)}`] : []
   })
   const blocked = short.length > 0 || lineupBad.length > 0
-  const whyBlocked = [short.length ? `${short.join(' and ')} need 15 players.` : '', lineupBad.length ? `Check ${lineupBad.map((k) => k.label).join(', ')}.` : ''].filter(Boolean).join(' ')
+  const whyBlocked = [short.length ? `${short.join(' and ')}.` : '', lineupBad.length ? `Check ${lineupBad.map((k) => k.label).join(', ')}.` : ''].filter(Boolean).join(' ')
   const openConfirm = async () => {
     setOverride(false)
     setProblems([])
@@ -310,7 +314,7 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
   }
 
   const propose = () => run(async () => {
-    await saveProposal('days', season, { clans: plans }, me.csrf)
+    await saveProposal('days', season, { clans: playing(plans) }, me.csrf)
     setOrigin(plans)
     if (nMoves || lineup.mine) await saveProposal('lineup', '', { moves: toList(moves) }, me.csrf)
     await lineup.reload()
@@ -324,7 +328,7 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
       await lineup.reload()
     }
     try {
-      setServer(await publishDays(season, plans, me.csrf))
+      setServer(await publishDays(season, playing(plans), me.csrf))
     } catch (e) {
       if (nMoves && e instanceof HttpError) e.problems.unshift('Places published, days not. Try again')
       throw e
@@ -336,11 +340,11 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
   return (
     <>
     <main className="mx-auto flex max-w-[1360px] flex-col gap-3.5 px-[clamp(16px,3vw,32px)] pb-12 pt-1 md:pt-5">
-      <ClanSwitch<ClanName> value={view} onPick={setClan} options={CLANS} flag={CWL.filter((c) => DAYS.some((d) => !locked(wars(c)[d]) && (shown[c][d]?.length ?? 0) !== TEAM))} />
+      <ClanSwitch<ClanName> value={view} onPick={setClan} options={CLANS} flag={CWL.filter((c) => DAYS.some((d) => !locked(wars(c)[d]) && (shown[c]?.[d]?.length ?? 0) !== size(c)))} />
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="ml-auto flex items-center gap-1.5">
-        {!viewing && view !== 'Flakes' && <Info topic="suggest" />}
-        {!viewing && view !== 'Flakes' && <button type="button" className={btn} onClick={() => offer(sorted(repair(pools[clan], w, plans[clan])), false)}>Suggest</button>}
+        {!viewing && CWL.includes(view) && <Info topic="suggest" />}
+        {!viewing && CWL.includes(view) && <button type="button" className={btn} onClick={() => offer(sorted(repair(pools[clan] ?? [], w, plans[clan] ?? {}, size(clan))), false)}>Suggest</button>}
         {!viewing && <button type="button" className={btn} disabled={readOnly || busy || (!dirty && !nMoves)} onClick={propose}>
           {dirty || nMoves || !saved ? 'Propose' : 'Proposed'}
         </button>}
@@ -379,9 +383,9 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
           onAccepted={() => window.location.reload()} />
       )}
 
-      {((col.inCwl && col.core !== 15) || col.count > 50 || nMoves > 0) && (
+      {((col.inCwl && col.core !== col.size) || col.count > 50 || nMoves > 0) && (
         <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs font-semibold tabular-nums text-muted">
-          {col.inCwl && col.core !== 15 && <span className="font-bold text-[#B45309]">{col.core}/15 core</span>}
+          {col.inCwl && col.core !== col.size && <span className="font-bold text-[#B45309]">{col.core}/{col.size} core</span>}
           {col.count > 50 && <span className="font-bold text-[#B91C1C]">{col.count}/50 members</span>}
           {nMoves > 0 && (
             <span className="font-bold text-action">
@@ -393,7 +397,7 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
         </p>
       )}
 
-      {view !== 'Flakes' && <>
+      {CWL.includes(view) && <>
       {(swapOut.length > 0 || swapIn.length > 0) && (
         <p role="status" className="m-0 w-full rounded-[14px] bg-[#FEF3C7] px-4 py-2.5 text-sm font-bold text-[#92400E]">
           Day {prep} in game: {swapOut.length > 0 && swapIn.length > 0 ? `swap ${swapOut.join(', ')} for ${swapIn.join(', ')}` : swapIn.length > 0 ? `add ${swapIn.join(', ')}` : `take out ${swapOut.join(', ')}`}
@@ -410,12 +414,12 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
 
       {/* On a wide screen the side lists sit beside the board. With nothing to list, the board takes the width. */}
       <div className="flex flex-col gap-3.5 xl:flex-row xl:items-start">
-      {view === 'Flakes' && (
+      {!CWL.includes(view) && (
         <ul className="m-0 grid w-full min-w-0 flex-auto list-none gap-x-2 rounded-2xl border border-line bg-white p-1.5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))]">
           {inFlakes.map((p) => <PlanRow key={p.tag} p={p} at={placeOf(p.tag)} onPlace={(v) => place(p, v)} locked={!!viewing} />)}
         </ul>
       )}
-      {view !== 'Flakes' && <>
+      {CWL.includes(view) && <>
       {/* Clipped, not scrolled, so the page is the one scroll and the day row sticks to the top of the screen. Only the narrowest phones need to scroll across. */}
       <section className="w-full min-w-0 flex-auto overflow-clip max-[359px]:overflow-x-auto rounded-2xl border border-line bg-white">
         <table className="w-full border-separate border-spacing-0 text-sm">
@@ -437,7 +441,7 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
                         {fixed && <Lock />}D{d}
                       </span>
                       {avg !== null && <span className={`text-[10px] font-semibold tabular-nums text-faint ${drawn ? '' : 'italic'}`}><span className="max-md:hidden">TH</span>{avg.toFixed(1)}</span>}
-                      {n !== TEAM && !fixed && <span className="rounded-full bg-[#FEE2E2] px-1.5 text-[10px] font-extrabold tabular-nums text-[#B91C1C]">{n}</span>}
+                      {n !== size(clan) && !fixed && <span className="rounded-full bg-[#FEE2E2] px-1.5 text-[10px] font-extrabold tabular-nums text-[#B91C1C]">{n}</span>}
                     </span>
                   </th>
                 )
@@ -488,7 +492,7 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
       </section>
       </>}
       <aside className="flex min-w-0 flex-col gap-3.5 empty:hidden xl:sticky xl:top-3 xl:max-h-[calc(100vh-1.5rem)] xl:w-[380px] xl:flex-none xl:overflow-y-auto">
-        {view !== 'Flakes' && notIn.length > 0 && (
+        {CWL.includes(view) && notIn.length > 0 && (
           <section aria-label="Not in" className="flex w-full flex-col gap-1">
             <span className="px-1 text-[11px] font-bold uppercase tracking-[0.06em] text-muted">Not in · {notIn.length}</span>
             <ul className="m-0 list-none rounded-2xl border border-line bg-white p-1.5">

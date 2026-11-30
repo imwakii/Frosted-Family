@@ -27,7 +27,7 @@ import httpx
 from fastapi import APIRouter, HTTPException
 
 from frosted.config import CLAN_TAGS
-from server.plan import CWL_CLANS
+from server.plan import cwl_clans
 
 SITE = "https://supercell.com"
 ARCHIVE = "/en/games/clashofclans/blog/"
@@ -211,7 +211,7 @@ def clan_wars(conn, clan: str, tag: str, first: date, last: date) -> tuple[list[
         start = iso(w["start_time"])
         # The API does not say a war is a friendly. A CWL clan's war fought from the 1st and over before the draw is taken as one.
         before_draw = iso(w["end_time"]) <= cwl_from if cwl_from else start[:10] <= first.replace(day=PLANNED_FRIENDLY[1]).isoformat()
-        friendly = clan in CWL_CLANS and start[:10] >= first.isoformat() and before_draw
+        friendly = clan in cwl_clans() and start[:10] >= first.isoformat() and before_draw
         out.append(event(f"war-{w['war_key']}", f"{clan} v {side(w, tag)['opponent']}", "friendly" if friendly else "war", "war",
                          start, iso(w["end_time"]), clan=clan, timed=True, war_key=w["war_key"], state=w["state"], **side(w, tag)))
     return out, bool(cwl)
@@ -251,7 +251,7 @@ def month_events(conn, first: date, today: date) -> dict:
     for clan, tag in CLAN_TAGS.items():
         wars, has_cwl = clan_wars(conn, clan, tag, first, last)
         events += wars
-        if clan in CWL_CLANS:
+        if clan in cwl_clans():
             events += planned(clan, first, today, has_cwl, any(e["kind"] == "friendly" for e in wars))
     has_cwl = any(e["kind"] == "cwl" for e in events)
 

@@ -12,4 +12,4 @@ User=frosted
 Group=bots
 WorkingDirectory=/opt/bots/frosted/repo
 ExecStart=/usr/bin/git fetch -q origin main
-ExecStart=/usr/bin/git checkout -q origin/main -- frosted_cwl_members.csv data/raw data/history data/score_history.csv
+ExecStart=/usr/bin/git checkout -q origin/main -- frosted_cwl_members.csv web/cycle.json data/raw data/history data/score_history.csv

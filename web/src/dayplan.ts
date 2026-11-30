@@ -19,7 +19,7 @@ import type { ClanName, Player, Slot } from './types'
 // Days whose war is on or over are fixed to the game's lineup; only the days still to come are suggested.
 //
 // With a plan on the board, Suggest repairs it (`repair`) and leaves the leader's choices alone. It changes a day only for:
-// someone who has missed this season, has left the team or is still in New; a day short of or over 15; or a reliable player
+// someone who has missed this season, has left the team or is still in New; a day short of or over the war size; or a reliable player
 // the plan means to play who can no longer reach 8 stars. That day comes from the latest days first, since members have
 // seen those least, and from someone with days to spare.
 
@@ -30,7 +30,7 @@ export function lineupDraft(): Record<string, { clan: ClanName; slot: Slot }> {
 }
 
 export const DAYS = [1, 2, 3, 4, 5, 6, 7] as const
-export const TEAM = 15
+export const TEAM = 15  // a war's size when the month's settings give none; Cake can play 30
 export const TARGET = 8
 export const TRIALS_A_DAY = 2
 export type DayWar = {
@@ -89,7 +89,7 @@ export function onTrack(tag: string, plan: ClanDays, wars: Wars) {
 export const enemy = (war: DayWar | undefined, upcoming: number[]) =>
   war?.opponent_th.length ? war.opponent_th : upcoming
 
-export function suggest(everyone: Player[], wars: Wars, upcoming: number[] = []): ClanDays {
+export function suggest(everyone: Player[], wars: Wars, upcoming: number[] = [], size = TEAM): ClanDays {
   const pool = everyone.filter((p) => p.slot !== 'NEW')
   const missed = missedThisSeason(wars)
   const stars = expected(wars)
@@ -109,9 +109,9 @@ export function suggest(everyone: Player[], wars: Wars, upcoming: number[] = [])
     const left = open.filter((x) => x >= d).length
     // Strongest enemy first, each slot to the best fit. With no enemy known, an out-of-reach slot picks the highest.
     const known = enemy(wars[d], upcoming)
-    const foe = known.length ? known.slice(0, TEAM) : Array<number>(TEAM).fill(99)
+    const foe = known.length ? known.slice(0, size) : Array<number>(size).fill(99)
     // Try new members on the weakest slots, as long as they are within a town hall of them.
-    const floor = (known.length ? Math.round(Math.min(...foe)) : strongest[TEAM - 1]?.th ?? 0) - 1
+    const floor = (known.length ? Math.round(Math.min(...foe)) : strongest[size - 1]?.th ?? 0) - 1
     const trial = untried.filter((p) => (p.th ?? 0) >= floor).slice(0, TRIALS_A_DAY)
     for (const p of trial) untried.splice(untried.indexOf(p), 1)
     const fit = (p: Player, slot: number) => {
@@ -125,7 +125,7 @@ export function suggest(everyone: Player[], wars: Wars, upcoming: number[] = [])
       return n > 0 && n >= left ? 0 : n > 0 ? (run ? 1 : 2) : run ? 3 : 4
     }
     const team: Player[] = []
-    for (const slot of foe.slice(0, TEAM - trial.length)) {
+    for (const slot of foe.slice(0, size - trial.length)) {
       const best = ok.filter((p) => !team.includes(p))
         .sort((a, b) => fit(a, slot) - fit(b, slot) || rank(a) - rank(b) || Number(b.slot === 'CORE') - Number(a.slot === 'CORE') || need[b.tag] - need[a.tag] || byStrength(a, b))[0]
       if (best) team.push(best)
@@ -136,7 +136,7 @@ export function suggest(everyone: Player[], wars: Wars, upcoming: number[] = [])
   return out
 }
 
-export function repair(everyone: Player[], wars: Wars, current: ClanDays): ClanDays {
+export function repair(everyone: Player[], wars: Wars, current: ClanDays, team = TEAM): ClanDays {
   const pool = new Map(everyone.filter((p) => p.slot !== 'NEW').map((p) => [p.tag, p]))
   const missed = missedThisSeason(wars)
   const stars = expected(wars)
@@ -158,7 +158,7 @@ export function repair(everyone: Player[], wars: Wars, current: ClanDays): ClanD
     for (const d of [...open].reverse()) {
       if (need(tag) <= count(tag)) break
       if (out[d].includes(tag)) continue
-      if (out[d].length >= TEAM) {
+      if (out[d].length >= team) {
         const off = out[d].filter((t) => spare(t) > 0).sort((a, b) => core(a) - core(b) || spare(b) - spare(a) || th(a) - th(b))[0]
         if (!off) continue
         out[d] = out[d].filter((t) => t !== off)
@@ -166,15 +166,15 @@ export function repair(everyone: Player[], wars: Wars, current: ClanDays): ClanD
       out[d].push(tag)
     }
   }
-  // Each day to exactly 15. The game's lineup is the first choice for a day in preparation.
+  // Each day to exactly the war size. The game's lineup is the first choice for a day in preparation.
   for (const d of open) {
     const inGame = (t: string) => Number(!!wars[d]?.lineup.includes(t))
-    while (out[d].length > TEAM) {
+    while (out[d].length > team) {
       const off = [...out[d]].sort((a, b) => inGame(a) - inGame(b) || core(a) - core(b) || spare(b) - spare(a) || th(a) - th(b))[0]
       out[d] = out[d].filter((t) => t !== off)
     }
     for (const { tag } of [...reliable].sort((a, b) => inGame(b.tag) - inGame(a.tag) || th(b.tag) - th(a.tag) || Number(spare(a.tag) >= 0) - Number(spare(b.tag) >= 0) || core(b.tag) - core(a.tag))) {
-      if (out[d].length >= TEAM) break
+      if (out[d].length >= team) break
       if (!out[d].includes(tag)) out[d].push(tag)
     }
     out[d].sort()
