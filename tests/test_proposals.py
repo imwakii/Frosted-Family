@@ -1,6 +1,6 @@
 """Leaders' proposals: each leader keeps their own, all can read them, and only the publisher decides."""
 from server import days
-from test_leaders import client, env, pick, roster_rows, signed_in  # noqa: F401 (env is a fixture)
+from test_leaders import bench, client, env, pick, roster_rows, signed_in  # noqa: F401 (env is a fixture)
 
 SEASON = "2026-11"
 
@@ -74,7 +74,8 @@ def test_a_lineup_proposal_needs_the_valve_override_to_accept(env):
     fire_sub = pick(rows, "Fire", "SUB")
     co, co_csrf = signed_in("coleader-code")
     boss, boss_csrf = signed_in()
-    moves = [{"tag": fire_sub, "clan": "Cake", "slot": "SUB"}]
+    # Someone leaves Cake for Flakes too, so Cake stays within the 50 cap whatever the month's roster holds.
+    moves = [{"tag": fire_sub, "clan": "Cake", "slot": "SUB"}, {"tag": bench(rows, "Cake"), "clan": "Flakes", "slot": "OUT"}]
     pid = co.put("/plan/proposals", json={"kind": "lineup", "body": {"moves": moves}}, headers=co_csrf).json()["id"]
     assert listed(boss, "lineup")["open"][0]["body"]["moves"] == moves
     r = boss.post(f"/plan/proposals/{pid}/accept", headers=boss_csrf)

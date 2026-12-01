@@ -76,6 +76,12 @@ def pick(rows, clan, slot):
                 and r["tag"] != plan.MAKI)
 
 
+def bench(rows, clan):
+    """Someone in the clan not starting: sitting out if anyone is, else a sub (a month can make everyone a sub)."""
+    slots = {r["cwl_slot"] for r in rows if r["clan"] == clan}
+    return pick(rows, clan, "Sitting Out" if "Sitting Out" in slots else "SUB")
+
+
 # ─── sign-in ──────────────────────────────────────────────────────────────────
 
 def test_login_redirects_to_discord_with_scopes_and_callback(env):
@@ -203,7 +209,7 @@ def test_rule_checks(env):
     rows = roster_rows(env)
     c, csrf = signed_in()
     fire_core, fire_sub = pick(rows, "Fire", "CORE"), pick(rows, "Fire", "SUB")
-    cake_out = pick(rows, "Cake", "Sitting Out")
+    cake_out = bench(rows, "Cake")
     assert problems(c, csrf, [{"tag": fire_core, "clan": "Fire", "slot": "SUB"},
                               {"tag": fire_sub, "clan": "Fire", "slot": "CORE"}]) == []
     assert problems(c, csrf, [{"tag": fire_core, "clan": "Fire", "slot": "SUB"}]) == \
@@ -226,7 +232,7 @@ def test_rule_checks(env):
 def test_publish_overrides_roster_until_csv_changes(env):
     rows = roster_rows(env)
     c, csrf = signed_in()
-    fire_sub, cake_out = pick(rows, "Fire", "SUB"), pick(rows, "Cake", "Sitting Out")
+    fire_sub, cake_out = pick(rows, "Fire", "SUB"), bench(rows, "Cake")
     moves = [{"tag": fire_sub, "clan": "Cake", "slot": "SUB"}, {"tag": cake_out, "clan": "Flakes", "slot": "OUT"}]
     assert c.post("/plan/publish", json={"moves": moves}, headers=csrf).status_code == 422  # valve
     r = c.post("/plan/publish", json={"moves": moves, "override_valve": True}, headers=csrf)
