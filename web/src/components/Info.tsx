@@ -66,7 +66,9 @@ const TOPICS: Record<string, { title: string; formulas?: string[]; math?: ReactN
     title: 'What Suggest does',
     lines: [
       'Takes off anyone who missed this season, left the team or is still in New.',
-      'Brings each day to 15.',
+      'Brings each day to the war size, 15 or 30.',
+      'Gives every starter and sub at least one day.',
+      'Before the draw, picks by score.',
       'Adds days for anyone who can no longer reach 8 stars.',
       'Started wars never change. Rebuild ignores your plan and starts over.',
     ],

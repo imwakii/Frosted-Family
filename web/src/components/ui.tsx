@@ -367,7 +367,7 @@ export function ClanSwitch<T extends ClanName | 'All'>({ value, onPick, options,
             {k}
             {clan && live.includes(clan) && <span aria-hidden="true" title="At war" className="ff-live size-1.5 flex-none rounded bg-[#16A34A]" />}
             {clan && !live.includes(clan) && prep.includes(clan) && <span aria-hidden="true" title="Preparing" className="size-1.5 flex-none rounded bg-[#B4451A]" />}
-            {clan && flag.includes(clan) && <span title="A day is not 15" className="size-2 flex-none rounded-full bg-[#DC2626]" />}
+            {clan && flag.includes(clan) && <span title="A day is short or over the war size" className="size-2 flex-none rounded-full bg-[#DC2626]" />}
           </button>
         )
       })}

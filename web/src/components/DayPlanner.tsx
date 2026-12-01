@@ -340,8 +340,9 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
   return (
     <>
     <main className="mx-auto flex max-w-[1360px] flex-col gap-3.5 px-[clamp(16px,3vw,32px)] pb-12 pt-1 md:pt-5">
-      <ClanSwitch<ClanName> value={view} onPick={setClan} options={CLANS} flag={CWL.filter((c) => DAYS.some((d) => !locked(wars(c)[d]) && (shown[c]?.[d]?.length ?? 0) !== size(c)))} />
-      <div className="flex flex-wrap items-center gap-1.5">
+      {/* The clan switch and the actions share a row, wrapping on a narrow phone. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <ClanSwitch<ClanName> value={view} onPick={setClan} options={CLANS} flag={CWL.filter((c) => DAYS.some((d) => !locked(wars(c)[d]) && (shown[c]?.[d]?.length ?? 0) !== size(c)))} />
         <span className="ml-auto flex items-center gap-1.5">
         {!viewing && CWL.includes(view) && <Info topic="suggest" />}
         {!viewing && CWL.includes(view) && <button type="button" className={btn} onClick={() => offer(sorted(repair(pools[clan] ?? [], w, plans[clan] ?? {}, size(clan))), false)}>Suggest</button>}
@@ -407,7 +408,6 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
         {anyLocked && <span className="flex items-center gap-1"><span style={LOCKED} className="flex h-3.5 items-center rounded-[3px] px-1"><Lock /></span>War started, locked</span>}
         {missed.size > 0 && <span className="flex items-center gap-1"><span className="size-2.5 rounded-full bg-[#DC2626]" />Missed</span>}
         {anyDiffers && <span className="flex items-center gap-1"><span className="size-2.5 rounded-full border-2 border-[#F59E0B] bg-[#FEF3C7]" />Not as planned</span>}
-        {rows.some((p) => tier(p, missed, w) !== null && !onTrial(p, w) && !onTrack(p.tag, plan, w)) && <span className="flex items-center gap-1"><span className="font-bold text-[#B45309]">!</span>Can't reach {TARGET}★</span>}
         {!!live && DAYS.some((d) => !locked(w[d]) && (live[clan][d] ?? []).join() !== (plan[d] ?? []).join()) && <span className="flex items-center gap-1"><span className="h-2.5 w-3.5 rounded-[3px] bg-moved" />Changed</span>}
       </div>
       </>}
