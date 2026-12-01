@@ -1,8 +1,9 @@
 import Info from './Info'
 import { useMemo, useState } from 'react'
 import { useClans, thIcon } from '../clash'
-import { type CwlRow, setWarClan, useCwlGroups, useWarDots, useWarBoard, useWarClan, warClanOr } from '../leaders'
+import { type CwlRow, setWarClan, thisMonths, useCwlGroups, useWarDots, useWarBoard, useWarClan, warClanOr } from '../leaders'
 import { clanHref, playerHref, rivalHref } from '../route'
+import { warLogHref } from './WarLog'
 import { CLAN, CLANS } from '../theme'
 import type { ClanName } from '../types'
 import { familyHits, FamilyHits, norm, PhoneSearch, readClan, WideHeader } from './CwlTab'
@@ -212,7 +213,10 @@ export default function CwlGroup({ wide, roster, q, setQ }: { wide: boolean; ros
   const own = useWarClan() ?? warClanOr(readClan())
   const setOwn = setWarClan
   const dots = useWarDots()
-  const groups = useMemo(() => (data?.clans ?? []).filter((c) => c.group), [data])
+  const groups = useMemo(() => (data?.clans ?? []).filter((c) => thisMonths(c.group, roster.cwlStart)), [data, roster.cwlStart])
+  // Last month's league, while this month's is not drawn yet: it lives on in the War log.
+  const last = groups.length ? null : (data?.clans ?? []).find((c) => c.group)
+  const month = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' }) : '')
   const shown = groups.find((c) => c.clan === own) ?? groups[0]
   const hits = familyHits(roster, norm(q.trim()))
   const enter = () => { if (hits[0]) window.location.hash = playerHref(hits[0].tag) }
@@ -225,7 +229,10 @@ export default function CwlGroup({ wide, roster, q, setQ }: { wide: boolean; ros
       ) : !data ? (
         loading ? <div aria-busy="true" className="h-64 animate-pulse rounded-2xl bg-well" /> : <div className="rounded-2xl border border-line bg-white p-5 text-sm text-faint">Unavailable right now</div>
       ) : !shown?.group ? (
-        <div className="rounded-2xl border border-line bg-white px-6 py-14 text-center text-sm font-semibold text-faint">No CWL group yet</div>
+        <div className="flex flex-col items-center gap-2 rounded-2xl border border-line bg-white px-6 py-14 text-center text-sm font-semibold text-faint">
+          <span>{roster.cwlStart ? `${month(roster.cwlStart)}'s group is drawn when the league starts` : 'No CWL group yet'}</span>
+          {last?.group && <a href={warLogHref(last.clan, `cwl:${last.group.season}`)} className="font-bold text-action no-underline">{month(last.group.season)}'s league is in the War log ›</a>}
+        </div>
       ) : (
         <div className="w-full max-w-[900px]"><Board rows={shown.group.table} clan={shown.clan} /></div>
       )}

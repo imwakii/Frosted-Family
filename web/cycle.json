@@ -13,8 +13,7 @@
     },
     "Flakes": {
       "league": "Master League III",
-      "inCwl": true,
-      "warSize": 15
+      "inCwl": false
     }
   }
 }

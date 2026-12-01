@@ -4,7 +4,7 @@ import { clanHref, go, playerHref } from '../route'
 import type { ClanName, LiveWar, Player, Roster } from '../types'
 import { useClans, type ClanMeta } from '../clash'
 import { stillToMove } from '../data'
-import { setDayPick, setWarClan, useCwlGroups, useCwlSeason, useDayPick, useRosterMonth, useRosterMonths, useWarDots, useWarClan, warClanOr } from '../leaders'
+import { setDayPick, setWarClan, thisMonths, useCwlGroups, useCwlSeason, useDayPick, useRosterMonth, useRosterMonths, useWarDots, useWarClan, warClanOr } from '../leaders'
 import { jumpToYou, useYou, YouTag } from './You'
 import { leagueLabel } from './CwlSeason'
 import { ClanBadge, ClanSwitch, DayRow, Eyebrow, LeaguePill, PlayDays, SearchIcon, StatusDot, StatusKey, Th, useNow, RowChevron, GoblinNote } from './ui'
@@ -384,7 +384,9 @@ function Phone({ roster: live0, war, q, setQ, lock, month }: Omit<Props, 'wide'>
   const now = useDay(roster, war)
   const { planned } = now
   const groups = useCwlGroups().data
-  const group = (m.past ? m.league : groups)?.clans.find((c) => c.clan === clan)?.group
+  const found = (m.past ? m.league : groups)?.clans.find((c) => c.clan === clan)?.group
+  // Last month's league does not grey this month's strip.
+  const group = m.past || thisMonths(found, roster.cwlStart) ? found : undefined
   const days = group?.days
   // This month's league once it is over, or any earlier month: the strip shows results, greyed here when it is over.
   const over = !m.past && inCwl ? leagueLabel(group) : undefined
@@ -427,7 +429,7 @@ function Desktop({ roster: live0, war, q, setQ, lock, month }: Omit<Props, 'wide
   const now = useDay(roster, war)
   const { planned, live } = now
   // The wide page shows every clan at once, so this month's strip greys only once every clan's league is over.
-  const groups = (useCwlGroups().data?.clans ?? []).flatMap((c) => (c.group ? [c.group] : []))
+  const groups = (useCwlGroups().data?.clans ?? []).flatMap((c) => (thisMonths(c.group, roster.cwlStart) ? [c.group!] : []))
   const finished = !m.past && groups.length > 0 && groups.every((g) => leagueLabel(g))
   const day = m.past ? m.pastDay : now.day
   const shownDay = finished ? 'all' : day

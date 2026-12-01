@@ -23,7 +23,7 @@ import WarTab from './components/WarTab'
 import { InstallHint, useInstallHint } from './components/InstallHint'
 import { JumpToYou, YouChip } from './components/You'
 import { fetchPlayer, useRoster, useWar, useWide } from './data'
-import { useCwlGroups } from './leaders'
+import { thisMonths, useCwlGroups } from './leaders'
 import { useVisits } from './visits'
 import { cardToReturnTo, returnToCard, decodeTag, go, onDrill, useRoute } from './route'
 import { CalendarButton, GoblinNote, SubNav } from './components/ui'
@@ -45,7 +45,7 @@ export default function App() {
   const { roster, live, error, reload } = useRoster()
   const war = useWar()
   // Roster shows while a clan is in this month's CWL, and Group while a league group is drawn.
-  const drawn = !!useCwlGroups().data?.clans.some((c) => c.group)
+  const drawn = !!useCwlGroups().data?.clans.some((c) => thisMonths(c.group, roster?.cwlStart))
   const wide = useWide()
   const route = useRoute()
   const warSubs = [CURRENT, ...(roster && Object.values(roster.clans).some((c) => c?.inCwl) || route.sub === 'roster' ? [ROSTER] : []), ...(drawn || route.sub === 'group' ? [GROUP] : []), WAR_LOG]

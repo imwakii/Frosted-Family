@@ -186,6 +186,10 @@ export const noteShownClan = (c: ClanName) => { shownClan = c }
 export const warClanOr = (fallback: ClanName) => warClan ?? shownClan ?? fallback
 
 export const useCwlGroups = () => usePolled('groups', loadCwlGroups)
+/** A drawn group is this month's once its league is the one the roster is for: November's group stops counting when
+ * the roster moves on to December, until December's is drawn. */
+export const thisMonths = (g: CwlGroup | null | undefined, cwlStart: string | null | undefined) =>
+  !!g && (!cwlStart || g.season.slice(0, 7) >= cwlStart.slice(0, 7))
 // A past league's groups, for its Recap from the War log. A finished league can't change, so it loads once.
 // Roster's months: this month's and each earlier one the server keeps. Until the server has them, just this month.
 export const useRosterMonths = () => useLoad('rosterMonths', () => loadRosterMonths().catch(() => null))

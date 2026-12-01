@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useMemo, useRef } from 'react'
 import { useSheetMotion } from '../sheetMotion'
 import { thIcon, useClans } from '../clash'
 import { useWarBoard } from '../explore'
-import { setWarClan, useCwlGroups } from '../leaders'
+import { setWarClan, thisMonths, useCwlGroups } from '../leaders'
 import { go } from '../route'
 import { CLAN } from '../theme'
 import type { ClanName, Roster } from '../types'
@@ -58,7 +58,9 @@ export function CardSheet({ label, wide, onClose, head, children }: { label: str
 export default function ClanSheet({ clan, roster, wide, onClose }: { clan: ClanName; roster: Roster; wide: boolean; onClose: () => void }) {
   const f = clanFacts(roster, clan, useClans()[clan])
   const c = CLAN[clan]
-  const group = useCwlGroups().data?.clans.find((x) => x.clan === clan)?.group
+  // Last month's group stops counting once the roster is for the next month.
+  const drawn = useCwlGroups().data?.clans.find((x) => x.clan === clan)?.group
+  const group = thisMonths(drawn, roster.cwlStart) ? drawn : undefined
   const place = group ? group.table.findIndex((r) => r.ours) : -1
   const players = roster.players.filter((p) => p.clan === clan)
   const ths = [...new Set(players.flatMap((p) => (p.th ? [p.th] : [])))].sort((a, b) => b - a)
