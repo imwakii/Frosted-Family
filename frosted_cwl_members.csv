@@ -1,6 +1,6 @@
 row,tag,name,clan,cwl_slot,transferred_from,current_th,avg_war_th,attack_count,three_star_pct,miss_pct,th_attack_diff,offense_score,defense_score,final_score,flag_high_miss,flag_ltd_data,flag_no_data,flag_prev_data,flags,flag_alt,tier
 1,#R2PPV8CL,Waki,Fire,CORE,,19,18.1,109.0,93.58,5.22,-0.91,84.66,33.2,117.86,False,False,False,False,,False,PROVEN
-2,#YRLLGQULU,_ItsAMe,Cake,CORE,,18,18.0,30.0,86.67,6.25,-0.27,80.16,34.5,114.66,False,False,False,,,,LAPSING
+2,#YRLLGQULU,_ItsAMe,Cake,SUB,,18,18.0,30.0,86.67,6.25,-0.27,80.16,34.5,114.66,False,False,False,,,,LAPSING
 3,#8Y99LCLQ,juna the great,Fire,CORE,,18,18.0,67.0,82.09,0.0,0.03,82.21,26.45,108.66,False,False,False,False,,False,PROVEN
 4,#YLYJP80RC,Yaki,Cake,CORE,Flakes,18,16.49,91.0,92.31,4.21,-1.41,82.19,25.3,107.49,False,False,False,False,,False,PROVEN
 5,#20G28UPQG,juna the zealot,Cake,CORE,,16,16.0,41.0,85.37,0.0,1.0,89.64,16.45,106.09,False,False,False,False,,True,DORMANT
@@ -29,11 +29,11 @@ row,tag,name,clan,cwl_slot,transferred_from,current_th,avg_war_th,attack_count,t
 28,#8PQG2UR9,deshuchaan,Fire,CORE,,19,18.09,58.0,84.48,23.68,-0.98,61.32,22.0,83.32,True,False,False,,HIGH MISS,,UNRELIABLE (HM)
 29,#GY0RQRPVG,Death Eaters RS,Cake,CORE,,18,18.0,78.0,73.08,2.5,-0.15,70.72,11.88,82.6,False,False,False,False,,False,PROVEN
 32,#YCPJ9UYG,Potetsalat,Fire,SUB,,19,18.05,75.0,81.33,10.71,-1.07,68.73,10.8,79.53,False,False,False,False,,False,PROVEN
-33,#J9V9GR,AstonishGaming,Fire,Sitting Out,,19,18.02,63.0,65.08,13.7,-1.02,53.3,23.6,76.9,False,False,False,False,,False,PROVEN
+33,#J9V9GR,AstonishGaming,Fire,SUB,,19,18.02,63.0,65.08,13.7,-1.02,53.3,23.6,76.9,False,False,False,False,,False,PROVEN
 34,#89YC9R90Y,RedSky,Cake,CORE,,19,18.18,53.0,62.26,13.11,-0.91,51.64,21.6,73.24,False,False,False,,,,PROVEN
 35,#28QP0RUL0,Brazy.,Cake,CORE,Fire,18,18.0,41.0,78.05,28.07,0.1,56.42,16.48,72.91,True,False,False,False,HIGH MISS,False,UNRELIABLE (HM)
 36,#2VLRPGGY,hagar,Cake,CORE,Fire,18,18.0,33.0,60.61,10.81,0.03,54.14,18.4,72.54,False,False,False,,,,PROVEN
-37,#8PL0UCY2Y,Clowned Prince,Cake,CORE,Flakes,14,13.38,51.0,62.75,12.07,-1.04,52.31,19.32,71.62,False,False,False,False,,False,PROVEN
+37,#8PL0UCY2Y,Clowned Prince,Flakes,Sitting Out,,14,13.38,51.0,62.75,12.07,-1.04,52.31,19.32,71.62,False,False,False,False,,False,PROVEN
 38,#8YUYULG0V,Pulkit,Cake,CORE,Fire,19,18.23,33.0,60.61,8.33,-0.7,53.62,18.0,71.62,False,False,False,False,,False,PROVEN
 39,#L9LCLYPRP,Deathly Knight,Cake,CORE,Fire,19,18.58,22.0,63.64,8.33,-0.77,49.36,20.06,69.42,False,False,False,,,,PROVEN
 40,#2L8VGL0YC,XBrazyX,Cake,CORE,,18,18.0,40.0,72.5,24.53,0.08,54.93,12.65,67.58,True,False,False,,HIGH MISS,,UNRELIABLE (HM)
@@ -46,26 +46,26 @@ row,tag,name,clan,cwl_slot,transferred_from,current_th,avg_war_th,attack_count,t
 47,#288RCPP92,LordDavid,Cake,CORE,,17,16.14,38.0,44.74,13.64,-1.0,36.71,17.6,54.31,False,False,False,False,,False,PROVEN
 48,#8QPR8V2V8,MANEESH,Cake,CORE,,19,18.09,50.0,30.0,19.35,-0.94,23.06,28.8,51.86,False,False,False,,,,PROVEN
 49,#G0JPYGJL8,mayank,Fire,Sitting Out,,17,16.76,39.0,46.15,20.41,-0.69,35.46,15.4,50.86,True,False,False,,HIGH MISS,,UNRELIABLE (HM)
-50,#LCCY8VR2V,Nino,Cake,CORE,,15,13.5,44.0,50.0,31.25,-0.27,33.91,11.33,45.24,True,False,False,,HIGH MISS,,UNRELIABLE (HM)
+50,#LCCY8VR2V,Nino,Cake,SUB,,15,13.5,44.0,50.0,31.25,-0.27,33.91,11.33,45.24,True,False,False,,HIGH MISS,,UNRELIABLE (HM)
 51,#G2V2CJ9Q0,BABU LOURA,Fire,Sitting Out,,18,17.63,26.0,34.62,31.58,-1.96,21.37,19.17,40.53,True,False,False,,HIGH MISS,,UNRELIABLE (HM)
 53,#LYRQQUPC,Rodrigo,Cake,CORE,,19,18.0,13.0,15.38,56.67,-1.0,3.29,30.0,33.29,True,False,False,False,HIGH MISS,False,UNRELIABLE (HM)
-54,#P2RUUY99R,arvim,Cake,CORE,,18,17.69,15.0,66.67,42.31,-1.07,21.84,11.4,33.25,True,False,False,,HIGH MISS,,DORMANT
+54,#P2RUUY99R,arvim,Cake,SUB,,18,17.69,15.0,66.67,42.31,-1.07,21.84,11.4,33.25,True,False,False,,HIGH MISS,,DORMANT
 55,#YCL2RLGL,☆GANJA KING☆,Cake,CORE,,19,18.0,14.0,7.14,46.15,-1.0,2.05,29.6,31.65,True,False,False,,HIGH MISS,,UNRELIABLE (HM)
 56,#82V90L0JL,Than Zaw Tunn,Fire,Sitting Out,,19,18.0,42.0,26.19,16.0,-1.07,20.82,10.4,31.22,False,False,False,,,,LAPSING
-57,#9PP2L9GQ,Vindogg,Cake,SUB,,18,17.92,51.0,23.53,22.73,-1.02,17.25,13.42,30.67,True,False,False,,HIGH MISS,,UNRELIABLE (HM)
+57,#9PP2L9GQ,Vindogg,Cake,CORE,,18,17.92,51.0,23.53,22.73,-1.02,17.25,13.42,30.67,True,False,False,,HIGH MISS,,UNRELIABLE (HM)
 58,#9Y8L8GU0V,⚡️GRIZZLE⚡️,Fire,Sitting Out,,18,17.0,18.0,33.33,0.0,-0.28,23.66,5.69,29.35,False,False,False,,,,LAPSING
-59,#YCRVQGQLU,PALADIN,Fire,Sitting Out,,19,18.25,13.0,46.15,18.75,-1.77,17.77,10.08,27.85,False,False,False,,,,PROVEN
+59,#YCRVQGQLU,PALADIN,Fire,SUB,,19,18.25,13.0,46.15,18.75,-1.77,17.77,10.08,27.85,False,False,False,,,,PROVEN
 60,#QLG2V0RRY,Blaziken,Flakes,Sitting Out,,17,16.13,8.0,62.5,75.0,-1.62,4.6,22.13,26.72,True,True,False,False,HIGH MISS · LTD DATA,False,UNRELIABLE (HM)
-61,#29JVPLV8U,mason,Cake,SUB,,18,17.2,9.0,66.67,10.0,-0.89,20.64,5.75,26.39,False,True,False,,LTD DATA,,PROVEN
-62,#LJG0RV9Q,Ne0npaint,Cake,SUB,,18,18.0,38.0,10.53,28.3,-0.29,7.44,18.4,25.84,True,False,False,,HIGH MISS,,UNRELIABLE (HM)
-63,#Q9Y202CU,Clasher,Fire,Sitting Out,,19,18.3,44.0,13.64,4.35,-0.93,12.44,10.4,22.84,False,False,False,,,,PROVEN
+61,#29JVPLV8U,mason,Cake,CORE,,18,17.2,9.0,66.67,10.0,-0.89,20.64,5.75,26.39,False,True,False,,LTD DATA,,PROVEN
+62,#LJG0RV9Q,Ne0npaint,Cake,CORE,,18,18.0,38.0,10.53,28.3,-0.29,7.44,18.4,25.84,True,False,False,,HIGH MISS,,UNRELIABLE (HM)
+63,#Q9Y202CU,Clasher,Fire,SUB,,19,18.3,44.0,13.64,4.35,-0.93,12.44,10.4,22.84,False,False,False,,,,PROVEN
 64,#2C8RV02U,ZiggyTheGreat,Fire,Sitting Out,,19,18.0,11.0,54.55,26.67,-1.0,16.72,5.94,22.66,True,False,False,False,HIGH MISS,False,LAPSING
 65,#2Y20L2LJ,PEDIGREE!!!,Fire,Sitting Out,,19,18.21,0.0,0.0,100.0,-19.0,0.0,20.0,20.0,True,False,False,,HIGH MISS,,UNRELIABLE (HM)
 66,#QLG2PYYC2,BD RABBY FF,Fire,Sitting Out,,19,18.15,12.0,50.0,53.85,-3.08,9.37,9.86,19.23,True,False,False,,HIGH MISS,,UNRELIABLE (HM)
 67,#V2J2VVQ,Bill Fettuccine,Cake,SUB,,17,17.0,8.0,62.5,27.27,0.25,14.73,3.67,18.39,True,True,False,False,HIGH MISS · LTD DATA,False,DORMANT
 68,#9L90Y02PY,MK VISHWAAS,Cake,SUB,,18,17.33,10.0,40.0,58.33,-0.4,6.53,11.5,18.03,True,False,False,,HIGH MISS,,UNRELIABLE (HM)
 69,#Q98JVY2PY,Miggy.,Fire,Sitting Out,,19,18.33,2.0,100.0,66.67,0.0,2.67,14.04,16.71,True,True,False,,HIGH MISS · LTD DATA,,UNRELIABLE (HM)
-70,#P8U9RP8GG,2017,Cake,SUB,,19,18.0,23.0,8.7,14.81,-1.04,6.46,9.88,16.34,False,False,False,,,,PROVEN
+70,#P8U9RP8GG,2017,Cake,CORE,,19,18.0,23.0,8.7,14.81,-1.04,6.46,9.88,16.34,False,False,False,,,,PROVEN
 71,#PY99GV0JC,Genjey,Flakes,Sitting Out,,17,17.0,10.0,50.0,41.18,0.0,11.76,3.74,15.5,True,False,False,False,HIGH MISS,False,DORMANT
 72,#9CGPUY898,×∆CE×,Fire,Sitting Out,,19,18.17,10.0,50.0,58.33,-1.0,7.92,6.0,13.92,True,False,False,,HIGH MISS,,UNRELIABLE (HM)
 73,#PLCJCQRPG,246,Cake,SUB,,19,18.17,7.0,42.86,41.67,-1.43,6.5,5.92,12.42,True,True,False,False,HIGH MISS · LTD DATA,False,UNRELIABLE (HM)

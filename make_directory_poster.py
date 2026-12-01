@@ -24,7 +24,7 @@ import numpy as np
 import pandas as pd
 from PIL import Image, ImageDraw
 
-from frosted.config import (BG, CLAN_COLORS, DIM, DIMMER, DIVIDER_BG, GOLD, GOLD_DIM,
+from frosted.config import (BG, CLAN_COLORS, DIM, DIMMER, DIVIDER_BG, GOLD, GOLD_DIM, NEW_PILL,
                             PANEL_BG, ROW_ALT, STATUS_STYLE, SUBTITLE, TH_COLOR_MAP,
                             TITLE_BLUE, WHITE)
 from frosted.fonts import build_charset, clean, sized
@@ -32,12 +32,16 @@ from frosted.fonts import build_charset, clean, sized
 # ─── per-cycle config ─────────────────────────────────────────────────────────
 CLAN_ORDER  = ["Fire", "Cake", "Flakes"]
 CLAN_STATUS = {
-    "Fire":   "15v15 · CHAMPION 3 · PRIORITY CLAN",
-    "Cake":   "15v15 · MASTERS 2 · BACKFILL",
+    "Fire":   "15v15 · CHAMPION 3",
+    "Cake":   "30v30 · MASTERS 2",
     "Flakes": "NOT IN CWL",
 }
-SECTIONS_AFTER = [("CORE", "STARTING FIFTEEN"),
-                  ("SUB", "SUBSTITUTES")]   # Sitting Out is shown as a substitute
+# The website's words: Core, Sub and Not in.
+SECTIONS_AFTER = [("CORE", "STARTING LINEUP"),
+                  ("SUB", "SUBSTITUTES"),
+                  ("Sitting Out", "NOT IN")]
+NEW_LABEL = "NEW"   # joined this month: in this cycle's exports and no earlier one (data/score_history.csv), rejoiners too
+HISTORY = "data/score_history.csv"
 SECTIONS_BEFORE = [("ACTIVE", "ACTIVE"), ("THIN", "THIN RECORD"),
                    ("HIGH MISS", "HIGH MISS"), ("INACTIVE", "INACTIVE")]
 
@@ -110,6 +114,8 @@ def draw_row(draw, px, y, pw, rec, fonts, charset, idx, dim=False):
     if isinstance(move, str) and move:
         draw_pill(draw, px + 322, cy, move, fonts,
                   CLAN_COLORS.get(mclan, (90, 110, 140)))
+    elif rec.get("is_new"):
+        draw_pill(draw, px + 322, cy, NEW_LABEL, fonts, NEW_PILL)
 
     label, colour = STATUS_STYLE.get(rec.get("tier"), ("?", (80, 80, 80)))
     draw_pill(draw, px + 442, cy, label, fonts, colour)
@@ -209,8 +215,14 @@ def main():
         df["panel"] = df["clan"]
         df["move_label"] = np.where(moved, "← " + df["origin"].str.upper(), "")
         df["move_clan"]  = df["origin"]
-        # Everyone outside CORE reads as a substitute; the CSV keeps Sitting Out.
-        df["cwl_slot"] = df["cwl_slot"].replace("Sitting Out", "SUB")
+
+    # New this cycle: the score history holds them for the latest cycle only.
+    try:
+        hist = pd.read_csv(HISTORY, usecols=["cycle", "tag"])
+        first = hist.groupby("tag")["cycle"].min()
+        df["is_new"] = df["tag"].map(first).eq(hist["cycle"].max())
+    except (OSError, ValueError, KeyError):
+        df["is_new"] = False
 
     fonts, charset = load_fonts(), build_charset()
 
@@ -224,8 +236,8 @@ def main():
             recs = sub[sub[key] == slot].sort_values(
                 "final_score", ascending=False, na_position="last").to_dict("records")
             if recs:
-                if slot == "SUB" and not before and not (sub.cwl_slot == "CORE").any():
-                    heading = "MEMBERS"   # a clan with no CWL has no substitutes
+                if not before and not (sub.cwl_slot == "CORE").any():
+                    heading = "MEMBERS"   # a clan with no CWL has no substitutes or Not in
                 groups.append((slot, heading, recs))
         if before:
             avg = None
@@ -270,6 +282,8 @@ def main():
               ("THIN",   (52,130,190),  "too few attacks to judge"),
               ("HIGH MISS", (211,120,32), "misses over 20% of attacks"),
               ("INACTIVE", (88,96,112), "no war in three weeks or more")]
+    if not before:
+        legend.append((NEW_LABEL, NEW_PILL, "joined this month"))
     seg = [draw.textlength(f"  {t}", font=fonts["note"]) + 
            draw.textlength(l, font=fonts["pill"]) + 14 + 26 for l, _, t in legend]
     x = (CANVAS_W - sum(seg)) / 2

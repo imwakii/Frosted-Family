@@ -67,6 +67,7 @@ DIM         = (150, 165, 188)
 DIMMER      = (108, 122, 145)
 GOLD        = (247, 201,  72)
 GOLD_DIM    = (188, 155,  72)
+NEW_PILL    = (32, 150, 130)   # the directory poster's NEW tag: teal, apart from the clan and status colours
 LINK_BLUE   = (120, 200, 255)
 
 # Streamlit/plotly wants hex; PIL wants RGB tuples. One source, two views.
