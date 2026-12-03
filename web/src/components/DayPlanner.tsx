@@ -3,7 +3,7 @@ import type { Me } from '../auth'
 import { checkPlan, type DayBody, type DayPlans, getDays, getProposals, HttpError, type LineupBody, type PlanMove, type Proposal, publishDays, publishPlan, saveProposal, useWide, withdrawProposal } from '../data'
 import { type ClanDays, DAYS, DRAFT_KEY, earned, enemy, locked, missedThisSeason, onTrack, onTrial, repair, suggest, TARGET, TEAM, tier, type Wars, asPlanned } from '../dayplan'
 import { useMatrix } from '../explore'
-import { CLAN, CLANS } from '../theme'
+import { CLAN, CLANS, fmtScore } from '../theme'
 import type { ClanName, Player, Roster, Slot } from '../types'
 import Info from './Info'
 import PlanActivity from './PlanActivity'
@@ -462,6 +462,7 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
           <thead className="sticky top-0 z-[3] bg-white">
             <tr>
               <th className="sticky left-0 z-[4] border-b border-line bg-white py-2 pl-3 text-left text-xs font-bold text-faint">PLAYER</th>
+              <th className="border-b border-line px-0.5 text-right text-[10px] font-bold text-faint md:px-2 md:text-xs">SCORE</th>
               {DAYS.map((d) => {
                 const war = w[d]
                 const n = plan[d]?.length ?? 0
@@ -492,7 +493,7 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
               const short = !unreliable && !onTrial(p, w) && !onTrack(p.tag, plan, w)
               return (
                 <tr key={p.tag} className={unreliable ? 'opacity-60' : ''}>
-                  <td className={`sticky left-0 z-[1] max-w-[max(96px,min(153px,calc(100vw-256px)))] border-b border-hair bg-white py-1 pl-2.5 pr-1 md:max-w-[170px] md:pl-3 md:pr-1.5 ${i === core.length && core.length ? 'border-t-2 border-t-line' : ''}`}>
+                  <td className={`sticky left-0 z-[1] max-w-[max(88px,min(153px,calc(100vw-290px)))] border-b border-hair bg-white py-1 pl-2.5 pr-1 md:max-w-[170px] md:pl-3 md:pr-1.5 ${i === core.length && core.length ? 'border-t-2 border-t-line' : ''}`}>
                     <span className="flex min-w-0 items-center gap-2">
                       {/* On a phone the status sits on the town hall, so the name keeps the room. */}
                       <span className="relative flex-none">
@@ -508,6 +509,9 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
                           className={`-my-1.5 -ml-1 h-7 w-full max-w-full rounded border-0 bg-transparent p-0 text-[11px] font-semibold ${moves[p.tag] ? 'text-action' : 'text-muted'}`} />
                       </span>
                     </span>
+                  </td>
+                  <td className={`border-b border-hair px-0.5 text-right text-[13px] font-semibold tabular-nums text-muted md:px-2`}>
+                    {p.score == null ? '' : wide ? fmtScore(p.score) : Math.round(p.score)}
                   </td>
                   {DAYS.map((d) => (
                     <Cell key={d} plays={!!plan[d]?.includes(p.tag)} war={w[d]} tag={p.tag} ring={t.accent}
