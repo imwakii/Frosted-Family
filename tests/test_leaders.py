@@ -212,8 +212,9 @@ def test_rule_checks(env):
     cake_out = bench(rows, "Cake")
     assert problems(c, csrf, [{"tag": fire_core, "clan": "Fire", "slot": "SUB"},
                               {"tag": fire_sub, "clan": "Fire", "slot": "CORE"}]) == []
-    assert problems(c, csrf, [{"tag": fire_core, "clan": "Fire", "slot": "SUB"}]) == \
-        ["Fire has 14 in core, needs exactly 15"]
+    assert problems(c, csrf, [{"tag": fire_core, "clan": "Fire", "slot": "SUB"}]) == []
+    assert problems(c, csrf, [{"tag": fire_sub, "clan": "Fire", "slot": "CORE"}]) == \
+        ["Fire has 16 in core, at most 15"]
     # Enough Flakes moved in to take Cake one past the cap, whatever the roster holds.
     cake_n = sum(r["clan"] == "Cake" for r in rows if r["tag"])
     # Flakes members who do not start, so Flakes' own core is untouched when it plays CWL too.

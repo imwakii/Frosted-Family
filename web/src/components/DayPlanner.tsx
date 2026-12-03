@@ -415,9 +415,9 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
           onAccepted={() => window.location.reload()} />
       )}
 
-      {((col.inCwl && col.core !== col.size) || col.count > 50 || nMoves > 0) && (
+      {((col.inCwl && col.core > col.size) || col.count > 50 || nMoves > 0) && (
         <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs font-semibold tabular-nums text-muted">
-          {col.inCwl && col.core !== col.size && <span className="font-bold text-[#B45309]">{col.core}/{col.size} core</span>}
+          {col.inCwl && col.core > col.size && <span className="font-bold text-[#B45309]">{col.core}/{col.size} core</span>}
           {col.count > 50 && <span className="font-bold text-[#B91C1C]">{col.count}/50 members</span>}
           {nMoves > 0 && (
             <span className="font-bold text-action">

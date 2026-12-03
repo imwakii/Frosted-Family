@@ -6,7 +6,7 @@ once Ka Wai runs server/pull_allocation.py and commits, or builds a new cycle, t
 publish never touches the CSV or GitHub.
 
 The rule checks re-run here before anything is stored, whatever the page already checked:
-  - each clan in this month's CWL has exactly its war size in CORE (web/cycle.json: 15 or 30)
+  - each clan in this month's CWL has at most its war size in CORE, the players who play every day (web/cycle.json: 15 or 30)
   - no clan above 50 members
   - the one-way valve: nobody moves Fire to Cake unless the publish sets override_valve
   - Maki is Cake CORE
@@ -149,8 +149,9 @@ def check_rules(before: dict, after: dict, override_valve: bool) -> list[str]:
             problems.append(f"{clan} has {len(members)} members, above the {CAP} cap")
         if clan in cwl_clans():
             core = sum(after[t]["cwl_slot"] == "CORE" for t in members)
-            if core != starters(clan):
-                problems.append(f"{clan} has {core} in core, needs exactly {starters(clan)}")
+            # Core plays every war day (Dec 2026), so it can be smaller than the war size but never bigger.
+            if core > starters(clan):
+                problems.append(f"{clan} has {core} in core, at most {starters(clan)}")
     valve = sorted(t for t in after if before[t]["clan"] == "Fire" and after[t]["clan"] == "Cake")
     if valve and not override_valve:
         problems.append(f"Fire to Cake is blocked for {len(valve)} {'player' if len(valve) == 1 else 'players'}")

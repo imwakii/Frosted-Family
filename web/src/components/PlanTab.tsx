@@ -91,7 +91,7 @@ export function lineupBoard(roster: Roster, moves: Moves) {
     const core = here.filter((p) => where(p).slot === 'CORE')
     const avg = coreAvg(core.map((p) => p.score))
     const was = coreAvg(P.filter((p) => p.clan === clan && p.slot === 'CORE').map((p) => p.score))
-    if (inCwl) checks.push({ key: clan + 'core', label: `${clan} ${core.length}/${size}`, tip: 'Starters', tone: core.length === size ? 'ok' : 'warn' })
+    if (inCwl) checks.push({ key: clan + 'core', label: `${clan} ${core.length}/${size}`, tip: 'Core, every day', tone: core.length <= size ? 'ok' : 'bad' })
     checks.push({ key: clan + 'cap', label: `${clan} ${here.length}/${CAP}`, tip: 'Members', tone: here.length <= CAP ? 'ok' : 'bad' })
     const groups = inCwl
       ? GROUPS.map((g) => ({ label: g.label, dim: g.dim, rows: here.filter((p) => where(p).slot === g.slot) })).filter((g) => g.label !== 'New' || g.rows.length)
