@@ -98,6 +98,7 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
   // What the board opened with, so only a leader's own changes count as edits to keep.
   const [origin, setOrigin] = useState<Plans | null>(null)
   const edited = useRef(false)
+  const publishing = useRef(false)  // a reload that lands mid-publish would put the old plan back on the board
   const opened = useRef(false)
   // The plan the edits on the board were built from. It holds still while there are edits, so they never pass as built on a newer one.
   const basis = useRef<{ season: string; published: string | null } | null>(null)
@@ -136,14 +137,17 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
     return Object.fromEntries(base.players.filter((x) => x.slot === 'NEW' && planned.has(x.tag)).map((x) => [x.tag, { clan: x.clan, slot: 'SUB' as Slot }]))
   }
   const fresh = (c: CwlClan, s: DayPlans | null) => sorted(suggest(pools[c] ?? [], s?.wars?.[c] ?? {}, s?.upcoming?.[c] ?? [], size(c)))
-  // Someone since marked as sitting out comes off the days still to come, so the clan shows short rather than hiding them.
+  // Someone since marked as sitting out, or now on another clan's roster, comes off the days still to come, so the clan
+  // shows short rather than hiding them. The server refuses both.
   const free = (c: CwlClan, days: ClanDays, s: DayPlans | null): ClanDays => {
-    const outs = new Set(base.players.filter((p) => p.slot === 'OUT').map((p) => p.tag))
-    return Object.fromEntries(DAYS.map((d) => [d, locked(s?.wars?.[c]?.[d]) ? days[d] ?? [] : (days[d] ?? []).filter((t) => !outs.has(t))])) as ClanDays
+    const here = new Set(roster.players.filter((p) => p.clan === c && p.slot !== 'OUT').map((p) => p.tag))
+    return Object.fromEntries(DAYS.map((d) => [d, locked(s?.wars?.[c]?.[d]) ? days[d] ?? [] : (days[d] ?? []).filter((t) => here.has(t))])) as ClanDays
   }
+  // A saved plan built for a bigger war (Cake's 30v30 before it went 15v15) starts again from Suggest.
+  const fits = (c: CwlClan, days: ClanDays, s: DayPlans | null) => DAYS.every((d) => locked(s?.wars?.[c]?.[d]) || (days[d]?.length ?? 0) <= size(c))
   const start = (s: DayPlans | null, mine?: DayBody['clans']): Plans => {
     const from = mine ?? s?.published?.clans
-    return Object.fromEntries(CLANS.map((c) => [c, from?.[c] ? sorted(free(c, from[c]!, s)) : CWL.includes(c) ? fresh(c, s) : {}])) as Plans
+    return Object.fromEntries(CLANS.map((c) => [c, from?.[c] && (!CWL.includes(c) || fits(c, from[c]!, s)) ? sorted(free(c, from[c]!, s)) : CWL.includes(c) ? fresh(c, s) : {}])) as Plans
   }
   // A plan as the board shows it; a clan it leaves out keeps what is on the board.
   const whole = (clans: DayBody['clans'], rest: Plans): Plans => ({
@@ -152,8 +156,10 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
 
   useEffect(() => {
     setFailed(false)
+    if (publishing.current) return
     Promise.all([getDays(), getProposals<DayBody>('days').catch(() => null)]).then(
       ([s, p]) => {
+        if (publishing.current) return
         // A roster refresh must not touch days someone is working on, or move them to a new month.
         if (edited.current) {
           if (s.season !== basis.current?.season) return
@@ -170,11 +176,14 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
         const mine = p?.open.find((x) => x.mine)
         const from = start(s, mine?.body.clans)
         const kept = readDays(s.season, s.published?.updated_at ?? null, mine?.updated_at ?? null)
-        const ps = kept ? Object.fromEntries(CLANS.map((c) => [c, free(c, kept[c] ?? {}, s)])) as Plans : from
+        const restarted = kept ? CWL.filter((c) => !fits(c, kept[c] ?? {}, s)) : []
+    const ps = kept ? Object.fromEntries(CLANS.map((c) => [c, restarted.includes(c) ? from[c] : free(c, kept[c] ?? {}, s)])) as Plans : from
         setOrigin(from)
         setPlans(ps)
         setMoves((m) => ({ ...promoted(ps, s), ...m }))  // a plan that already gives days to someone in New
-        if (kept && !opened.current) setNote({ ok: true, text: 'Your unsaved changes are back' })
+        if (kept && !opened.current) setNote(restarted.length
+          ? { ok: false, text: `${restarted.join(' and ')} had more than the war size on a day, so Suggest started ${restarted.length === 1 ? 'it' : 'them'} again` }
+          : { ok: true, text: 'Your unsaved changes are back' })
         opened.current = true
       },
       (e) => { if (!opened.current) { if (e instanceof HttpError && e.status === 401) onLapsed(); else setFailed(true) } })
@@ -199,14 +208,18 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
   // Days already begun are the game's, so nothing about them can be unsaved or out of order.
   const open = (ps: Plans) => CWL.map((c) => DAYS.filter((d) => !locked(wars(c)[d])).map((d) => ps[c][d] ?? []))
   const same = (a: Plans, b: Plans) => JSON.stringify(open(a)) === JSON.stringify(open(b))
-  const live = server?.published ? whole(server.published.clans, plans) : null
+  // What is published, a clan not yet published as no days, so it never passes as published.
+  const liveOf = (clans: DayBody['clans']): Plans => Object.fromEntries(CLANS.map((c) => [c, clans[c] ? sorted(clans[c]!) : {}])) as Plans
+  const live = server?.published ? liveOf(server.published.clans) : null
   const saved = proposals.mine ? whole(proposals.mine.body.clans, plans) : null
   const dirty = saved ? !same(plans, saved) : !live || !same(plans, live)
   // Days on the board survive a tab switch or a reload, for as long as what they were built on still stands.
   edited.current = dirty && !!origin && !same(plans, origin)
   if (server && !edited.current) basis.current = { season: server.season, published: server.published?.updated_at ?? null }
   if (!viewing) keepDays(edited.current && basis.current ? { ...basis.current, plans, mine: proposals.mine?.updated_at ?? null } : null, !!server)
-  const published = live && same(plans, live)
+  // Publish covers the clan on screen, so Fire can go out while Cake is still being worked on.
+  const sameClan = (a: Plans, b: Plans, c: CwlClan) => JSON.stringify(DAYS.filter((d) => !locked(wars(c)[d])).map((d) => a[c][d] ?? []))
+    === JSON.stringify(DAYS.filter((d) => !locked(wars(c)[d])).map((d) => b[c][d] ?? []))
   const bad = CWL.flatMap((c) => DAYS.filter((d) => !locked(wars(c)[d]) && (plans[c]?.[d]?.length ?? 0) !== size(c)).map((d) => `${c} day ${d}`))
   const nameOf = (tag: string) => roster.players.find((p) => p.tag === tag)?.name ?? tag
   // What a plan changes against what is published, a day at a time. Days already fought are the game's.
@@ -284,12 +297,19 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
   const notIn = base.players.filter((p) => { const at = placeOf(p.tag); return at.clan === view && at.slot === 'OUT' })
   const inFlakes = base.players.filter((p) => placeOf(p.tag).clan === view)  // the members of a clan sitting out CWL
   // Publish stays tappable while blocked, so a phone can be told why: the reason comes up as a toast.
-  const short = CWL.flatMap((c) => {
+  const published = live && sameClan(plans, live, clan)
+  const short = [clan].flatMap((c) => {
     const ds = DAYS.filter((d) => bad.includes(`${c} day ${d}`))
     return ds.length ? [`${c} ${ds.length === 1 ? `day ${ds[0]} needs` : `days ${ds.join(', ')} need`} ${size(c)}`] : []
   })
-  const blocked = short.length > 0 || lineupBad.length > 0
-  const whyBlocked = [short.length ? `${short.join(' and ')}.` : '', lineupBad.length ? `Check ${lineupBad.map((k) => k.label).join(', ')}.` : ''].filter(Boolean).join(' ')
+  // On a day while sitting out, or while on another clan's roster: the server refuses the days, so say who before Publish.
+  const strays = [clan].flatMap((c) => [...new Set(DAYS.filter((d) => !locked(wars(c)[d])).flatMap((d) => plans[c]?.[d] ?? []))].flatMap((t) => {
+    const at = roster.players.find((p) => p.tag === t)
+    if (at && at.clan === c && at.slot !== 'OUT') return []
+    return [`${nameOf(t)} is ${!at ? 'not in the family' : at.slot === 'OUT' ? 'marked Not in' : `in ${at.clan}`}: take them off ${c}'s days or move them`]
+  }))
+  const blocked = short.length > 0 || lineupBad.length > 0 || strays.length > 0
+  const whyBlocked = [short.length ? `${short.join(' and ')}.` : '', strays.length ? `${strays.join('. ')}.` : '', lineupBad.length ? `Check ${lineupBad.map((k) => k.label).join(', ')}.` : ''].filter(Boolean).join(' ')
   const openConfirm = async () => {
     setOverride(false)
     setProblems([])
@@ -311,7 +331,7 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
       setNote({ ok: true, text: ok })
     } catch (e) {
       const err = e instanceof HttpError ? e : null
-      setNote({ ok: false, text: err?.problems.length ? err.problems.join('. ') : 'Not saved. Try again.' })
+      setNote({ ok: false, text: err?.problems.length ? err.problems.join('. ').replace(/#[0-9A-Z]{4,}/g, nameOf) : 'Not saved. Try again.' })
     } finally {
       setBusy(false)
       setConfirming(false)
@@ -326,21 +346,32 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
   }, 'Proposed')
   // Places first, because the days build on them. If places fail nothing else goes; if days fail, the note says places went.
   const publish = () => run(async () => {
+    publishing.current = true
+    try { await publishAll() } finally { publishing.current = false }
+  }, `${clan} published`)
+  const publishAll = async () => {
     if (nMoves) {
       await publishPlan(list(), valveHit && override, me.csrf)
+      // The roster reloads with the new places before the moves clear, so they never vanish from the board.
+      await onPublished()
       setMoves({})
       if (lineup.mine) await withdrawProposal(lineup.mine.id, me.csrf)
       await lineup.reload()
     }
     try {
-      setServer(await publishDays(season, playing(plans), me.csrf))
+      const now = await publishDays(season, { [clan]: plans[clan] }, me.csrf)
+      setServer(now)
+      // Your own publish is the new basis, so edits to another clan are kept and no "another leader" note shows.
+      basis.current = { season: now.season, published: now.published?.updated_at ?? null }
+      warned.current = basis.current.published
+      // The proposal goes only once every clan on it is published.
+      if (proposals.mine && now.published && same(plans, liveOf(now.published.clans))) await withdrawProposal(proposals.mine.id, me.csrf)
     } catch (e) {
       if (nMoves && e instanceof HttpError) e.problems.unshift('Places published, days not. Try again')
       throw e
     }
-    if (proposals.mine) await withdrawProposal(proposals.mine.id, me.csrf)
     await onPublished()
-  }, 'Published')
+  }
   const btn = 'min-h-9 cursor-pointer rounded-full border border-line bg-white px-3 text-[13px] font-bold text-ink-2 hover:bg-hover disabled:cursor-default disabled:opacity-60'
   return (
     <>
@@ -357,7 +388,7 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
         {canPublish && !viewing && (
           <button type="button" onClick={blocked ? () => setToast(true) : openConfirm} disabled={busy || (!blocked && !!published && !nMoves)} aria-disabled={blocked || undefined}
             className={`min-h-9 cursor-pointer rounded-full border-0 px-3 text-[13px] font-bold disabled:cursor-not-allowed disabled:bg-[#E3D8BF] disabled:text-faint ${blocked ? 'bg-[#E3D8BF] text-faint' : 'bg-action text-white hover:bg-action-deep'}`}>
-            {published && !nMoves && !blocked ? 'Published' : 'Publish'}
+            {published && !nMoves && !blocked ? `${clan} published` : `Publish ${clan}`}
           </button>
         )}
         </span>
@@ -522,7 +553,7 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
       <div className="ff-fade fixed inset-0 z-50 flex items-center justify-center bg-[rgba(43,33,20,.4)] p-4" onClick={(e) => { if (e.target === e.currentTarget) setConfirming(false) }}>
         <section role="dialog" aria-modal="true" aria-label="Publish to members"
           className="ff-sheet flex max-h-[80vh] w-full max-w-[440px] flex-col gap-3 overflow-auto rounded-[20px] bg-white p-[22px] shadow-[0_20px_50px_rgba(43,33,20,.25)]">
-          <h2 className="font-display m-0 text-[22px]">Publish to members?</h2>
+          <h2 className="font-display m-0 text-[22px]">Publish {clan} to members?</h2>
           {nMoves > 0 && (
             <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
               {changes.map((p) => (
@@ -536,9 +567,9 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
             </ul>
           )}
           {!live && <p className="m-0 text-sm text-ink-2">The first day plan for this CWL.</p>}
-          {!!live && diff(plans).length > 0 && (
+          {!!live && diff(plans).some((x) => x.c === clan) && (
             <ul className="m-0 flex list-none flex-col gap-1 rounded-[10px] bg-page p-3 text-[13px] font-semibold text-ink-2">
-              {diff(plans).map((x) => <li key={`${x.c}${x.d}`}>{lineOf(x)}</li>)}
+              {diff(plans).filter((x) => x.c === clan).map((x) => <li key={`${x.c}${x.d}`}>{lineOf(x)}</li>)}
             </ul>
           )}
           {valveHit && (
