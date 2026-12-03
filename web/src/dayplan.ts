@@ -32,7 +32,6 @@ export function lineupDraft(): Record<string, { clan: ClanName; slot: Slot }> {
 export const DAYS = [1, 2, 3, 4, 5, 6, 7] as const
 export const TEAM = 15  // a war's size when the month's settings give none; Cake can play 30
 export const TARGET = 8
-export const TRIALS_A_DAY = 2
 export type DayWar = {
   state: 'preparation' | 'inWar' | 'warEnded'
   opponent: string | null
@@ -94,7 +93,7 @@ export const enemy = (war: DayWar | undefined, upcoming: number[]) =>
  * this season stays out. */
 function fillIns(pool: Player[], missed: Set<string>, taken: (p: Player) => boolean): Player[] {
   const rank = (p: Player) => [Number(p.slot !== 'CORE'), p.status === 'inactive' ? 1 : 0, -(p.score ?? 0)]
-  return pool.filter((p) => !missed.has(p.tag) && !taken(p))
+  return pool.filter((p) => !missed.has(p.tag) && !taken(p) && !(isNew(p) && p.slot !== 'CORE'))
     .sort((a, b) => { const x = rank(a), y = rank(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] })
 }
 
@@ -134,32 +133,26 @@ export function suggest(everyone: Player[], wars: Wars, upcoming: number[] = [],
   const stars = expected(wars)
   // A starter is always in play: a leader put them in the core, high miss or not. Their tier is then 2, after the reliable.
   const rate = (p: Player) => tier(p, missed, wars) ?? (p.slot === 'CORE' && !missed.has(p.tag) ? 2 : null)
-  const ok = pool.filter((p) => rate(p) !== null && !onTrial(p, wars))
+  // An untested player plays only where a leader put them: in the core, as a starter; as a sub, on their one day.
+  const ok = pool.filter((p) => rate(p) !== null && (!onTrial(p, wars) || p.slot === 'CORE'))
   const need = Object.fromEntries(ok.map((p) => [p.tag, daysFor(stars[p.tag] ?? 0)]))
   const byStrength = (a: Player, b: Player) =>
     rate(a)! - rate(b)! || (b.th ?? 0) - (a.th ?? 0) || (b.score ?? 0) - (a.score ?? 0)
-  // Not yet tried: one in a war still being fought is waiting on its result.
-  const inGame = new Set(Object.values(wars).filter(locked).flatMap((w) => w.lineup))
-  const untried = pool.filter((p) => onTrial(p, wars) && tier(p, missed, wars) !== null && !inGame.has(p.tag))
-    .sort((a, b) => (b.th ?? 0) - (a.th ?? 0) || (b.score ?? 0) - (a.score ?? 0))
-  const strongest = [...ok].sort(byStrength)
   const out: ClanDays = {}
   const open = DAYS.filter((d) => !locked(wars[d]))
   for (const d of DAYS) {
     if (locked(wars[d])) { out[d] = [...wars[d].lineup]; continue }
     const left = open.filter((x) => x >= d).length
-    // Strongest enemy first, each slot to the best fit. With no enemy known, an out-of-reach slot picks the highest.
+    // Strongest enemy first, each slot to the best fit.
     const known = enemy(wars[d], upcoming)
     const foe = known.length ? known.slice(0, size) : Array<number>(size).fill(99)
-    // Try new members on the weakest slots, as long as they are within a town hall of them.
-    const floor = (known.length ? Math.round(Math.min(...foe)) : strongest[size - 1]?.th ?? 0) - 1
-    const trial = untried.filter((p) => (p.th ?? 0) >= floor).slice(0, TRIALS_A_DAY)
-    for (const p of trial) untried.splice(untried.indexOf(p), 1)
-    // Matched to the enemy's town halls once known. Before the draw every slot is alike, so score decides, not town hall.
+    // Starters first, always: a sub plays only when no starter is free, or on their one day (everySubPlays). Among them,
+    // matched to the enemy's town halls once known; before the draw every slot is alike, so score decides.
     const fit = (p: Player, slot: number) => {
-      if (!known.length) return rate(p)!
+      const bench = p.slot === 'CORE' ? 0 : 100
+      if (!known.length) return bench + rate(p)!
       const diff = (p.th ?? 0) - slot
-      return (diff >= 0 ? diff * 0.5 : -diff) + rate(p)!
+      return bench + (diff >= 0 ? diff * 0.5 : -diff) + rate(p)!
     }
     const better = (a: Player, b: Player) => (known.length ? 0 : (b.score ?? 0) - (a.score ?? 0)) || byStrength(a, b)
     // Equal fits: must play for 8 stars, then still short and on a run, still short, on a run, the rest.
@@ -169,13 +162,13 @@ export function suggest(everyone: Player[], wars: Wars, upcoming: number[] = [],
       return n > 0 && n >= left ? 0 : n > 0 ? (run ? 1 : 2) : run ? 3 : 4
     }
     const team: Player[] = []
-    for (const slot of foe.slice(0, size - trial.length)) {
+    for (const slot of foe) {
       const best = ok.filter((p) => !team.includes(p))
-        .sort((a, b) => fit(a, slot) - fit(b, slot) || rank(a) - rank(b) || Number(b.slot === 'CORE') - Number(a.slot === 'CORE') || need[b.tag] - need[a.tag] || better(a, b))[0]
+        .sort((a, b) => fit(a, slot) - fit(b, slot) || Number(b.slot === 'CORE') - Number(a.slot === 'CORE') || rank(a) - rank(b) || need[b.tag] - need[a.tag] || better(a, b))[0]
       if (best) team.push(best)
     }
-    if (team.length + trial.length < size) team.push(...fillIns(pool, missed, (p) => team.includes(p) || trial.includes(p)).slice(0, size - team.length - trial.length))
-    out[d] = [...team, ...trial].map((p) => p.tag).sort()
+    if (team.length < size) team.push(...fillIns(pool, missed, (p) => team.includes(p)).slice(0, size - team.length))
+    out[d] = team.map((p) => p.tag).sort()
     for (const t of out[d]) if (need[t] > 0) need[t] -= 1
   }
   return everySubPlays(out, pool, missed, wars)
@@ -194,12 +187,12 @@ export function repair(everyone: Player[], wars: Wars, current: ClanDays, team =
   const spare = (t: string) => count(t) - need(t)
   const core = (t: string) => Number(pool.get(t)?.slot === 'CORE')
   const th = (t: string) => pool.get(t)?.th ?? 0
-  const reliable = [...pool.values()].filter((p) => tier(p, missed, wars) !== null && !onTrial(p, wars))
+  const reliable = [...pool.values()].filter((p) => tier(p, missed, wars) !== null && (!onTrial(p, wars) || p.slot === 'CORE'))
     .sort((a, b) => core(b.tag) - core(a.tag) || (b.th ?? 0) - (a.th ?? 0) || (b.score ?? 0) - (a.score ?? 0))
 
-  // Short of 8 stars, among core and those the plan already plays: a free place first, else someone with days to spare.
+  // Short of 8 stars, among starters: a free place first, else someone with days to spare. Subs keep their medal day only.
   for (const { tag } of reliable) {
-    if (!core(tag) && !count(tag)) continue
+    if (!core(tag)) continue
     for (const d of [...open].reverse()) {
       if (need(tag) <= count(tag)) break
       if (out[d].includes(tag)) continue
@@ -218,7 +211,7 @@ export function repair(everyone: Player[], wars: Wars, current: ClanDays, team =
       const off = [...out[d]].sort((a, b) => inGame(a) - inGame(b) || core(a) - core(b) || spare(b) - spare(a) || th(a) - th(b))[0]
       out[d] = out[d].filter((t) => t !== off)
     }
-    for (const { tag } of [...reliable].sort((a, b) => inGame(b.tag) - inGame(a.tag) || th(b.tag) - th(a.tag) || Number(spare(a.tag) >= 0) - Number(spare(b.tag) >= 0) || core(b.tag) - core(a.tag))) {
+    for (const { tag } of [...reliable].sort((a, b) => inGame(b.tag) - inGame(a.tag) || core(b.tag) - core(a.tag) || th(b.tag) - th(a.tag) || Number(spare(a.tag) >= 0) - Number(spare(b.tag) >= 0))) {
       if (out[d].length >= team) break
       if (!out[d].includes(tag)) out[d].push(tag)
     }

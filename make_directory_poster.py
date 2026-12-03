@@ -33,7 +33,7 @@ from frosted.fonts import build_charset, clean, sized
 CLAN_ORDER  = ["Fire", "Cake", "Flakes"]
 CLAN_STATUS = {
     "Fire":   "15v15 · CHAMPION 3",
-    "Cake":   "30v30 · MASTERS 2",
+    "Cake":   "15v15 · MASTERS 2",
     "Flakes": "NOT IN CWL",
 }
 # The website's words: Core, Sub and Not in.

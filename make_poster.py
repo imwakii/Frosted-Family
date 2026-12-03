@@ -26,7 +26,7 @@ from frosted.fonts import build_charset, clean, sized
 CLAN_ORDER  = ["Fire", "Cake"]          # Flakes sits out this cycle
 CLAN_FORMAT = {
     "Fire":   "15v15 · CHAMPION 3 · TH18-19",
-    "Cake":   "30v30 · MASTERS 2 · TH16-19",
+    "Cake":   "15v15 · MASTERS 2 · TH18-19",
 }
 N_SUBS_SHOWN = 14
 
