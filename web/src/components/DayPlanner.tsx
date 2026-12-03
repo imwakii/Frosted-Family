@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Me } from '../auth'
 import { checkPlan, type DayBody, type DayPlans, getDays, getProposals, HttpError, type LineupBody, type PlanMove, type Proposal, publishDays, publishPlan, saveProposal, useWide, withdrawProposal } from '../data'
-import { type ClanDays, DAYS, DRAFT_KEY, earned, enemy, locked, missedThisSeason, onTrack, onTrial, repair, suggest, TARGET, TEAM, tier, type Wars, asPlanned } from '../dayplan'
-import { useMatrix } from '../explore'
+import { type ClanDays, DAYS, DRAFT_KEY, earned, enemy, locked, missedThisSeason, onTrack, onTrial, repair, TARGET, TEAM, tier, type Wars, asPlanned } from '../dayplan'
 import { CLAN, CLANS, fmtScore } from '../theme'
 import type { ClanName, Player, Roster, Slot } from '../types'
 import Info from './Info'
@@ -115,10 +114,6 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
   const [note, setNote] = useState<{ ok: boolean; text: string; lines?: string[]; undo?: Plans; rebuild?: boolean } | null>(null)
   const [toast, setToast] = useState(false)
   const wide = useWide()
-  // War weight, as near as the site can tell: town hall, then hero levels added up (the game's weight also counts
-  // buildings and walls, which the API does not give).
-  const heroMatrix = useMatrix('heroes').data
-  const heroes = useMemo(() => new Map((heroMatrix?.players ?? []).map((p) => [p.tag, p.levels.reduce<number>((n, l) => n + (l ?? 0), 0)])), [heroMatrix])
   useEffect(() => {
     if (!toast) return
     const t = window.setTimeout(() => setToast(false), 6000)
@@ -136,7 +131,7 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
     const planned = new Set(CWL.flatMap((c) => DAYS.filter((d) => !locked(s?.wars?.[c]?.[d])).flatMap((d) => ps[c]?.[d] ?? [])))
     return Object.fromEntries(base.players.filter((x) => x.slot === 'NEW' && planned.has(x.tag)).map((x) => [x.tag, { clan: x.clan, slot: 'SUB' as Slot }]))
   }
-  const fresh = (c: CwlClan, s: DayPlans | null) => sorted(suggest(pools[c] ?? [], s?.wars?.[c] ?? {}, s?.upcoming?.[c] ?? [], size(c)))
+  const fresh = (c: CwlClan, s: DayPlans | null) => sorted(repair(pools[c] ?? [], s?.wars?.[c] ?? {}, {}, size(c)))
   // Someone since marked as sitting out, or now on another clan's roster, comes off the days still to come, so the clan
   // shows short rather than hiding them. The server refuses both.
   const free = (c: CwlClan, days: ClanDays, s: DayPlans | null): ClanDays => {
@@ -249,14 +244,14 @@ export default function DayPlanner({ roster: base, me, onPublished, onLapsed }: 
       const added = kept[d].filter((t) => !plans[clan][d]?.includes(t)).map(nameOf), gone = (plans[clan][d] ?? []).filter((t) => !kept[d].includes(t)).map(nameOf)
       return added.length || gone.length ? [`Day ${d}: ${[added.length ? `${added.join(', ')} in` : '', gone.length ? `${gone.join(', ')} out` : ''].filter(Boolean).join(', ')}`] : []
     })
-    setNote({ ok: true, text: swaps ? `${rebuilt ? 'Rebuilt' : 'Fixed'}: ${swaps} ${swaps === 1 ? 'change' : 'changes'}` : 'Nothing to fix', lines, undo: swaps ? plans : undefined, rebuild: !rebuilt })
+    setNote({ ok: true, text: swaps ? `${rebuilt ? 'Rebuilt' : 'Suggested'}: ${swaps} ${swaps === 1 ? 'change' : 'changes'}` : 'Nothing to fix', lines, undo: swaps ? plans : undefined, rebuild: !rebuilt })
     setPlans({ ...plans, [clan]: kept })
   }
   const t = CLAN[clan]
   const missed = missedThisSeason(w)
   const inGame = new Set(Object.values(w).flatMap((x) => x.lineup))
   const rows = [...pools[clan], ...roster.players.filter((p) => p.clan === clan && inGame.has(p.tag) && !pools[clan].includes(p))]
-    .sort((a, b) => ORDER[a.slot] - ORDER[b.slot] || (b.th ?? 0) - (a.th ?? 0) || (heroes.get(b.tag) ?? 0) - (heroes.get(a.tag) ?? 0) || (b.score ?? 0) - (a.score ?? 0))
+    .sort((a, b) => ORDER[a.slot] - ORDER[b.slot] || (b.score ?? -1) - (a.score ?? -1) || (b.th ?? 0) - (a.th ?? 0))
   const core = rows.filter((p) => p.slot === 'CORE')
 
   const toggle = (tag: string, d: number) => {

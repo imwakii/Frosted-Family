@@ -65,12 +65,11 @@ const TOPICS: Record<string, { title: string; formulas?: string[]; math?: ReactN
   suggest: {
     title: 'What Suggest does',
     lines: [
-      'Takes off anyone who missed this season, left the team or is still in New.',
-      'Brings each day to the war size, 15 or 30.',
-      'Gives every starter and sub at least one day.',
-      'Before the draw, picks by score.',
-      'Plays starters first. Subs get one day each, more only if a starter is missing.',
-      'Adds days for starters who can no longer reach 8 stars.',
+      'Core plays every day.',
+      'Subs fill the rest in two halves: days 1-4 and days 5-7.',
+      'A sub already on one half stays there. The rest take turns by score, so both halves are even.',
+      'If there are too few subs, a short day takes the best sub not on it.',
+      'Leaves out anyone who missed this season or is still in New.',
       'Started wars never change. Rebuild ignores your plan and starts over.',
     ],
   },
