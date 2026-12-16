@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { useGoblin } from './components/Motion'
 import { useAuth } from './auth'
 import CalendarTab from './components/CalendarTab'
@@ -16,7 +16,6 @@ import CwlGroup from './components/CwlGroup'
 import ExploreTab from './components/ExploreTab'
 import LogTab from './components/LogTab'
 import Recap from './components/Recap'
-import PlanTab from './components/PlanTab'
 import PlayerSheet from './components/PlayerSheet'
 import ErrorBoundary from './components/ErrorBoundary'
 import WarTab from './components/WarTab'
@@ -27,6 +26,26 @@ import { thisMonths, useCwlGroups } from './leaders'
 import { useVisits } from './visits'
 import { cardToReturnTo, returnToCard, decodeTag, go, onDrill, useRoute } from './route'
 import { CalendarButton, GoblinNote, SubNav } from './components/ui'
+
+// The Plan tab downloads on its own, so a member's first load leaves the leader screens out.
+const loadPlan = () => import('./components/PlanTab')
+const PlanTab = lazy(() => loadPlan().catch(async (e) => {
+  // A new version of the site removes the old files, so a tab left open reloads once to get it. Only while the site
+  // answers and Plan is still open: a reload with no signal would lose the whole page.
+  const up = await fetch('/', { cache: 'no-store' }).then((r) => r.ok, () => false)
+  if (up && window.location.hash.startsWith('#/plan') && reloadOnce()) return new Promise<never>(() => {})
+  throw e
+}))
+
+function reloadOnce() {
+  const KEY = 'ff-reloaded'
+  try {
+    if (Date.now() - Number(sessionStorage.getItem(KEY)) < 60_000) return false
+    sessionStorage.setItem(KEY, String(Date.now()))
+  } catch { return false }
+  window.location.reload()
+  return true
+}
 
 const CURRENT = { id: 'latest', label: 'Current', href: '#/war' }
 const ROSTER = { id: 'roster', label: 'Roster', href: '#/war/roster' }
@@ -51,6 +70,9 @@ export default function App() {
   const warSubs = [CURRENT, ...(roster && Object.values(roster.clans).some((c) => c?.inCwl) || route.sub === 'roster' ? [ROSTER] : []), ...(drawn || route.sub === 'group' ? [GROUP] : []), WAR_LOG]
   const back = cardToReturnTo(route.tab)
   const auth = useAuth()
+  const leader = !!auth.me.role
+  // A leader's Plan tab downloads ahead of the tap.
+  useEffect(() => { if (leader) loadPlan().catch(() => {}) }, [leader])
   const install = useInstallHint(wide)
   const [q, setQ] = useState('')
   const visits = useVisits()
@@ -119,7 +141,9 @@ export default function App() {
             : <WarTab wide={wide} roster={roster} sub={route.sub} opened={route.kind} q={q} setQ={setQ} />}
         </>
       ) : route.tab === 'plan' ? (
-        <PlanTab sub={route.sub} roster={roster} onPublished={reload} me={auth.me} ready={auth.status === 'ready'} wide={wide} onSignOut={auth.signOut} q={q} setQ={setQ} />
+        <Suspense fallback={<div aria-busy="true" aria-label="Loading" className="mx-auto mt-16 h-48 max-w-[380px] animate-pulse rounded-[20px] bg-well" />}>
+          <PlanTab sub={route.sub} roster={roster} onPublished={reload} me={auth.me} ready={auth.status === 'ready'} wide={wide} onSignOut={auth.signOut} q={q} setQ={setQ} />
+        </Suspense>
       ) : route.tab === 'calendar' ? (
         <CalendarTab wide={wide} />
       ) : route.tab === 'log' ? (
