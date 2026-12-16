@@ -25,7 +25,7 @@ import { fetchPlayer, useRoster, useWar, useWide } from './data'
 import { thisMonths, useCwlGroups } from './leaders'
 import { useVisits } from './visits'
 import { cardToReturnTo, returnToCard, decodeTag, go, onDrill, useRoute } from './route'
-import { CalendarButton, GoblinNote, SubNav } from './components/ui'
+import { CalendarButton, GLASS, GoblinNote, SubNav } from './components/ui'
 
 // The Plan tab downloads on its own, so a member's first load leaves the leader screens out.
 const loadPlan = () => import('./components/PlanTab')
@@ -169,7 +169,7 @@ export default function App() {
 
       {roster && back && !route.player && !route.upgrade && !route.compare && !route.history && !route.attacks && !route.stat && (
         <button type="button" onClick={returnToCard}
-          className={`ff-rise fixed left-4 z-20 flex min-h-11 max-w-[60vw] cursor-pointer items-center gap-1.5 rounded-full border-0 bg-ink px-4 text-sm font-bold text-white shadow-[0_4px_14px_rgba(43,33,20,.3)] ${wide ? 'bottom-6' : 'bottom-[72px]'}`}>
+          className={`ff-rise fixed left-4 z-20 flex min-h-11 max-w-[60vw] cursor-pointer items-center gap-1.5 rounded-full border-0 bg-ink px-4 text-sm font-bold text-white shadow-[0_4px_14px_rgba(43,33,20,.3)] ${wide ? 'bottom-6' : 'bottom-[calc(72px+env(safe-area-inset-bottom))]'}`}>
           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" className="flex-none"><path d="M15 6l-6 6 6 6" /></svg>
           <span className="truncate">{roster.players.find((p) => p.tag === back.tag)?.name ?? 'Back'}'s card</span>
         </button>
@@ -188,10 +188,10 @@ export default function App() {
       {route.rival && !route.player && <RivalSheet clan={route.rival.clan} tag={route.rival.tag} wide={wide} onClose={closeSheet} />}
 
       {!wide && (
-        <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-30 grid border-t border-gold-line bg-white pb-[env(safe-area-inset-bottom)]" style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}>
+        <nav aria-label="Sections" className={`fixed inset-x-0 bottom-0 z-30 grid border-t border-gold-line pb-[env(safe-area-inset-bottom)] ${GLASS}`} style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}>
           {TABS.map((t) => (
             <a key={t.id} href={t.href} aria-current={route.tab === t.id ? 'page' : undefined}
-              className={`flex min-h-[58px] flex-col items-center justify-center gap-[3px] text-xs font-bold no-underline ${route.tab === t.id ? 'text-ink shadow-[inset_0_2px_0_var(--color-gold)]' : 'text-faint'}`}>
+              className={`flex min-h-[58px] flex-col items-center justify-center gap-[3px] text-xs font-bold no-underline ${route.tab === t.id ? 'text-ink shadow-[inset_0_2px_0_var(--color-gold)]' : 'text-ink-2'}`}>
               <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">{t.icon}</svg>
               <span className="flex items-center gap-1">{t.label}{locked(t.id) && lock}</span>
             </a>

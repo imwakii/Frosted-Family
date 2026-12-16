@@ -7,7 +7,7 @@ import { stillToMove } from '../data'
 import { setDayPick, setWarClan, thisMonths, useCwlGroups, useCwlSeason, useDayPick, useRosterMonth, useRosterMonths, useWarDots, useWarClan, warClanOr } from '../leaders'
 import { jumpToYou, useYou, YouTag } from './You'
 import { leagueLabel } from './CwlSeason'
-import { ClanBadge, ClanSwitch, DayRow, Eyebrow, LeaguePill, PlayDays, SearchIcon, StatusDot, StatusKey, Th, useNow, RowChevron, GoblinNote } from './ui'
+import { GLASS, ClanBadge, ClanSwitch, DayRow, Eyebrow, LeaguePill, PlayDays, SearchIcon, StatusDot, StatusKey, Th, useNow, RowChevron, GoblinNote } from './ui'
 
 type Props = {
   roster: Roster; war: Partial<Record<ClanName, LiveWar | null>>; wide: boolean; q: string; setQ: (v: string) => void
@@ -150,7 +150,7 @@ export function WideHeader({ q, setQ, onEnter, extra, children }: { q: string; s
 export function PhoneSearch({ q, setQ, onEnter, className = '', children }: { q: string; setQ: (v: string) => void; onEnter?: () => void; className?: string; children: ReactNode }) {
   const { open, focus, focused, toggle } = useNameSearch(q, setQ)
   return (
-    <div className={`sticky top-0 z-10 flex flex-col gap-2 bg-page px-4 pb-2 pt-1 ${className}`}>
+    <div className={`sticky top-0 z-10 flex flex-col gap-2 px-4 pb-2 pt-1 ${GLASS} ${className}`}>
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-auto">{children}</div>
         <SearchToggle open={open} onToggle={toggle} />

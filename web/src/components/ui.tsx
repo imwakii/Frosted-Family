@@ -341,10 +341,10 @@ export function DayRow({ days = [], pick, onPick, live = 0, roster, recap, drawn
   )
 }
 
-/** The clan switch on every tab: same look, directly under the sub-tabs. A wide page keeps it top left, with the name search top right. */
-/** A phone page's clan switch follows the scroll, in the place it would sit anyway. */
-export const STICKY_SWITCH = 'sticky top-0 z-10 -mx-4 -mb-1 -mt-1 bg-page px-4 pb-1 pt-1'
+/** The phone's top strip and bottom bar, which the page scrolls under. Everything else stays solid. */
+export const GLASS = 'bg-page/60 backdrop-blur-md [@media(prefers-reduced-transparency:reduce)]:bg-page'
 
+/** The clan switch on every tab: same look, directly under the sub-tabs. A wide page keeps it top left, with the name search top right. */
 export function ClanSwitch<T extends ClanName | 'All'>({ value, onPick, options, live = [], prep = [], flag = [], off = [] }: {
   value: T; onPick: (c: T) => void; options?: readonly T[]; live?: ClanName[]; prep?: ClanName[]; flag?: ClanName[]; off?: ClanName[]
 }) {
