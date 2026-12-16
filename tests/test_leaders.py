@@ -125,11 +125,85 @@ def test_member_without_leader_role_is_denied(env):
     assert c.get("/auth/me").json()["user"] is None
 
 
+def state_of(r):
+    assert r.headers["location"].startswith(auth.DISCORD_AUTHORIZE), r.headers["location"]
+    return parse_qs(urlparse(r.headers["location"]).query)["state"][0]
+
+
 def test_callback_rejects_a_forged_state(env):
     c = client()
     c.get("/auth/login")
     r = c.get("/auth/callback", params={"code": "good-code", "state": "forged"})
-    assert "signin=failed" in r.headers["location"] and auth.SESSION_COOKIE not in r.headers.get("set-cookie", "")
+    assert state_of(r) != "forged" and auth.SESSION_COOKIE not in r.headers["set-cookie"]
+    r = c.get("/auth/callback", params={"code": "good-code", "state": auth.RETRY + "forgé"})
+    assert "signin=failed" in r.headers["location"] and auth.SESSION_COOKIE not in r.headers["set-cookie"]
+
+
+def test_coming_back_in_another_browser_starts_again_and_signs_in(env, capsys):
+    """A phone can open Discord's app and land back in a browser without the state cookie."""
+    first, other = client(), client()
+    state = state_of(first.get("/auth/login", params={"return_to": "/#/plan/days"}))
+    r = other.get("/auth/callback", params={"code": "good-code", "state": state})
+    assert auth.SESSION_COOKIE not in r.headers["set-cookie"]
+    r = other.get("/auth/callback", params={"code": "good-code", "state": state_of(r)})
+    assert r.headers["location"] == f"{SITE}/#/plan"
+    assert other.get("/auth/me").json()["role"] == "publisher"
+    log = capsys.readouterr().err
+    assert "no state cookie, trying again" in log and "good-code" not in log and state not in log
+
+
+def test_a_browser_that_keeps_no_cookies_gets_one_retry(env):
+    r = client().get("/auth/callback", params={"code": "good-code", "state": "x"})
+    r = client().get("/auth/callback", params={"code": "good-code", "state": state_of(r)})
+    assert r.headers["location"] == f"{SITE}/?signin=failed#/plan"
+
+
+def test_discord_errors_retry_and_cancel_does_not(env):
+    c = client()
+    state = state_of(c.get("/auth/login", params={"return_to": "/#/plan/days"}))
+    r = c.get("/auth/callback", params={"error": "login_required", "state": state})
+    assert state_of(r).startswith(auth.RETRY) and "prompt" not in parse_qs(urlparse(r.headers["location"]).query)
+    r = c.get("/auth/callback", params={"error": "access_denied", "state": state})
+    assert r.headers["location"] == f"{SITE}/?signin=failed#/plan/days"
+
+
+def test_the_same_callback_twice_keeps_a_leader_in(env):
+    c, _ = signed_in()
+    r = c.get("/auth/callback", params={"code": "good-code", "state": "x"})
+    assert r.headers["location"] == f"{SITE}/#/plan" and c.get("/auth/me").json()["role"] == "publisher"
+
+
+def test_a_garbled_discord_answer_retries(env, monkeypatch):
+    for answer in (httpx.Response(200, text="<html>"), httpx.Response(200, json={})):
+        monkeypatch.setattr(auth, "discord_client", lambda a=answer: httpx.Client(
+            base_url=auth.DISCORD_API, transport=httpx.MockTransport(lambda request: a)))
+        assert state_of(sign_in(client())).startswith(auth.RETRY)
+
+
+def test_a_garbled_member_answer_retries(env, monkeypatch):
+    for body in (None, []):
+        def odd(request, body=body):
+            return httpx.Response(200, json=body) if request.url.path.endswith("/guilds/555/member") else discord(request)
+        monkeypatch.setattr(auth, "discord_client", lambda h=odd: httpx.Client(
+            base_url=auth.DISCORD_API, transport=httpx.MockTransport(h)))
+        assert state_of(sign_in(client())).startswith(auth.RETRY)
+
+
+def test_an_error_without_a_state_still_stops_after_one_retry(env):
+    c = client()
+    assert state_of(c.get("/auth/callback", params={"error": "server_error"})).startswith(auth.RETRY)
+    assert "signin=failed" in c.get("/auth/callback", params={"error": "server_error"}).headers["location"]
+
+
+def test_discord_unreachable_retries_once(env, monkeypatch):
+    def down(request):
+        raise httpx.ConnectTimeout("slow", request=request)
+    monkeypatch.setattr(auth, "discord_client",
+                        lambda: httpx.Client(base_url=auth.DISCORD_API, transport=httpx.MockTransport(down)))
+    c = client()
+    r = sign_in(c, return_to="/#/plan/days")
+    r = c.get("/auth/callback", params={"code": "good-code", "state": state_of(r)})
+    assert r.headers["location"] == f"{SITE}/?signin=failed#/plan/days"
 
 
 def test_tampered_or_expired_session_is_ignored(env):
@@ -486,7 +560,8 @@ def test_a_discord_hiccup_is_a_failed_sign_in_and_keeps_the_session(env, monkeyp
     def busy(request):
         return httpx.Response(429) if request.url.path.endswith("/guilds/555/member") else discord(request)
     monkeypatch.setattr(auth, "discord_client", lambda: httpx.Client(base_url=auth.DISCORD_API, transport=httpx.MockTransport(busy)))
-    assert "signin=failed" in sign_in(c).headers["location"]
+    r = c.get("/auth/callback", params={"code": "good-code", "state": state_of(sign_in(c))})
+    assert "signin=failed" in r.headers["location"]
     assert c.get("/auth/me").json()["role"] == "publisher"
 
 

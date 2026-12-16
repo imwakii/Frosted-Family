@@ -5,6 +5,10 @@ so the session cookie is a first-party cookie on the site's origin. After Discor
 callback reads their roles in the family server and signs them in only if they hold a configured leader or co-leader
 role. The Discord access token is used once and never stored.
 
+A sign-in that fails on the way back starts again by itself, once. The likely reason is a missing state cookie: someone
+starts in the installed app or Discord's own browser and lands back in another, and is then signed in there. The second
+try's state begins with RETRY, so it cannot loop. Each failure prints its reason, with no code or name.
+
 The session is a signed cookie (HMAC-SHA256 over the payload, SESSION_SECRET), valid for SESSION_HOURS. It holds the
 Discord user id, display name, whether they may publish, and a CSRF token. Writes must echo that token in the
 X-CSRF-Token header; GET /auth/me hands it to the page.
@@ -23,6 +27,7 @@ import hmac
 import json
 import os
 import secrets
+import sys
 import time
 from dataclasses import dataclass
 from urllib.parse import urlencode
@@ -44,6 +49,7 @@ MEMBER_COOKIE = "__Host-ff_member"
 SESSION_HOURS = 12
 MEMBER_DAYS = 30
 STATE_MINUTES = 10
+RETRY = "r."
 
 router = APIRouter(prefix="/auth")
 
@@ -234,15 +240,22 @@ def with_outcome(path: str, outcome: str) -> str:
     return base + (f"#{hash_}" if hash_ else "")
 
 
-@router.get("/login")
-def login(return_to: str | None = None, cfg: Config = Depends(need_config)):
-    state = secrets.token_urlsafe(24)
-    query = urlencode({"response_type": "code", "client_id": cfg.client_id, "scope": SCOPES, "state": state,
-                       "redirect_uri": cfg.redirect_uri, "prompt": "none"})
-    resp = RedirectResponse(f"{DISCORD_AUTHORIZE}?{query}", status_code=302)
-    saved = {"state": state, "return_to": safe_return(return_to), "exp": time.time() + STATE_MINUTES * 60}
+def to_discord(cfg: Config, return_to: str, retry: bool = False, ask: bool = False) -> RedirectResponse:
+    """Off to Discord with a fresh state cookie. ask shows Discord's own screen even to someone who has said yes before."""
+    state = (RETRY if retry else "") + secrets.token_urlsafe(24)
+    query = {"response_type": "code", "client_id": cfg.client_id, "scope": SCOPES, "state": state,
+             "redirect_uri": cfg.redirect_uri}
+    if not ask:
+        query["prompt"] = "none"
+    resp = RedirectResponse(f"{DISCORD_AUTHORIZE}?{urlencode(query)}", status_code=302)
+    saved = {"state": state, "return_to": return_to, "exp": time.time() + STATE_MINUTES * 60}
     set_cookie(resp, STATE_COOKIE, sign(saved, cfg.secret), STATE_MINUTES * 60)
     return resp
+
+
+@router.get("/login")
+def login(return_to: str | None = None, cfg: Config = Depends(need_config)):
+    return to_discord(cfg, safe_return(return_to))
 
 
 def back_to_site(cfg: Config, path: str, outcome: str | None = None) -> RedirectResponse:
@@ -260,29 +273,51 @@ def callback(request: Request, code: str | None = None, state: str | None = None
              cfg: Config = Depends(need_config)):
     saved = unsign(request.cookies.get(STATE_COOKIE), cfg.secret)
     back = safe_return(saved.get("return_to")) if saved else DEFAULT_RETURN
-    if error or not code or not state or not saved or not hmac.compare_digest(saved["state"], state):
+
+    def again(why: str, ask: bool = False):
+        """Start over once, then give up. Nobody is refused or signed out over a failure."""
+        retried = (state or "").startswith(RETRY) or bool(saved and saved["state"].startswith(RETRY))
+        print(f"sign-in: {why}, {'gave up' if retried else 'trying again'}", file=sys.stderr, flush=True)
+        return back_to_site(cfg, back, "failed") if retried else to_discord(cfg, back, retry=True, ask=ask)
+
+    if error == "access_denied":
+        print("sign-in: cancelled on Discord", file=sys.stderr, flush=True)
         return back_to_site(cfg, back, "failed")
-    with discord_client() as dc:
-        tok = dc.post("/oauth2/token", auth=(cfg.client_id, cfg.client_secret), data={
-            "grant_type": "authorization_code", "code": code, "redirect_uri": cfg.redirect_uri})
-        if tok.status_code != 200:
-            return back_to_site(cfg, back, "failed")
-        bearer = {"Authorization": f"Bearer {tok.json()['access_token']}"}
-        user = dc.get("/users/@me", headers=bearer)
-        member = dc.get(f"/users/@me/guilds/{cfg.guild_id}/member", headers=bearer)
-    if user.status_code != 200:
-        return back_to_site(cfg, back, "failed")
-    u = user.json()
-    if member.status_code not in (200, 404):
-        return back_to_site(cfg, back, "failed")  # Discord having a moment: nobody is refused or signed out over it
+    if error:
+        return again(f"Discord said {error[:40]!r}", ask=True)
+    if not saved:
+        leader = current_leader(request.cookies.get(SESSION_COOKIE))
+        if leader and leader.via == "discord":
+            return back_to_site(cfg, back)  # already signed in, as when the same callback opens twice
+        return again("no state cookie" if STATE_COOKIE not in request.cookies else "state cookie expired or not ours")
+    if not code or not state or not hmac.compare_digest(saved["state"].encode(), state.encode()):
+        return again("state does not match")
+    try:
+        with discord_client() as dc:
+            tok = dc.post("/oauth2/token", auth=(cfg.client_id, cfg.client_secret), data={
+                "grant_type": "authorization_code", "code": code, "redirect_uri": cfg.redirect_uri})
+            if tok.status_code != 200:
+                return again(f"Discord answered {tok.status_code} for the token")
+            bearer = {"Authorization": f"Bearer {tok.json()['access_token']}"}
+            user = dc.get("/users/@me", headers=bearer)
+            member = dc.get(f"/users/@me/guilds/{cfg.guild_id}/member", headers=bearer)
+        if user.status_code != 200:
+            return again(f"Discord answered {user.status_code} for the user")
+        if member.status_code not in (200, 404):
+            return again(f"Discord answered {member.status_code} for the member")
+        u, m = user.json(), member.json() if member.status_code == 200 else {}
+        u["id"], set(m.get("roles") or [])
+    except httpx.HTTPError as e:
+        return again(f"could not reach Discord ({type(e).__name__})")
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
+        return again(f"Discord's answer made no sense ({type(e).__name__})")
     if member.status_code != 200:
         resp = back_to_site(cfg, back, "denied")  # not in the server
         resp.delete_cookie(MEMBER_COOKIE, path="/", secure=True, httponly=True, samesite="lax")
         resp.delete_cookie(SESSION_COOKIE, path="/", secure=True, httponly=True, samesite="lax")
         return resp
-    m = member.json()
     name = m.get("nick") or u.get("global_name") or u.get("username") or u["id"]
-    if not (set(m.get("roles", [])) & cfg.leader_roles):
+    if not (set(m.get("roles") or []) & cfg.leader_roles):
         # A member, not a leader: the Plan tab says no, and everywhere else they are simply signed in.
         resp = back_to_site(cfg, back, "denied" if back.startswith("/#/plan") else None)
         resp.delete_cookie(SESSION_COOKIE, path="/", secure=True, httponly=True, samesite="lax")  # a demoted leader
